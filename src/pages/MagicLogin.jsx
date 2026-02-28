@@ -20,21 +20,47 @@ function MagicLogin() {
         return;
     }
 
-    const verify = async () => {
-      try {
-        const res = await api.get(`/auth/login-email/verify?token=${token}`);
-        
-        // Guardamos el JWT recibido
-        login(res.data.token);
+  const verify = async () => {
+    try {
+      const res = await api.get(`/auth/login-email/verify?token=${token}`);
+      
+      // 1. Extraer TODO lo que envía el back
+      const { token: jwt, rol, establecimientoId, establecimientoActivo } = res.data;
 
-        // Redirigimos al inicio
-        navigate("/");
-      } catch (err) {
-        console.error("Error de verificación:", err);
-        alert("El enlace ha expirado o es inválido. Por favor, solicita uno nuevo.");
-        navigate("/login");
+      // 2. Ejecutar login y OBTENER el rol (asegúrate que tu AuthContext devuelva el rol)
+      // Si tu login(jwt) no devuelve el rol, usa el 'rol' que vino del res.data
+      login(jwt); 
+      
+      const userRole = rol; 
+
+      // 3. Redirección con nombres de rutas EXACTOS de tu AppRouter
+      if (userRole === "ESTABLECIMIENTO") {
+        
+        if (establecimientoId === null) {
+          // Coincide con: path="/completar-perfil-socio"
+          navigate("/completar-perfil-socio", { replace: true });
+        } 
+        else if (!establecimientoActivo) {
+          // Coincide con: path="/espera-aprobacion"
+          navigate("/espera-aprobacion", { replace: true });
+        } 
+        else {
+          // Coincide con: path="/dashboard"
+          navigate("/dashboard", { replace: true });
+        }
+
+      } else {
+        navigate("/home", { replace: true });
       }
-    };
+    } catch (err) {
+          console.error("Error de verificación:", err);
+          alert("El enlace ha expirado o es inválido. Por favor, solicita uno nuevo.");
+          setTimeout(() => {
+            navigate("/login");
+          }, 3000);
+          
+        }
+      };
 
     verify();
   }, [params, login, navigate]);
