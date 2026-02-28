@@ -1,26 +1,80 @@
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { Routes, Route, Navigate } from "react-router-dom"; // 🚩 Eliminado BrowserRouter de aquí
+import { useAuth } from "../auth/AuthContext";  
 
+// Importación de Páginas
 import LoginEmail from "../pages/LoginEmail";
 import MagicLogin from "../pages/MagicLogin";
+import CheckEmail from "../pages/CheckEmail"; 
+import Dashboard from "../pages/Dashboard";
+import InicioHome from "../pages/InicioHome";
+import LoginEstablecimiento from "../pages/LoginEstablecimiento";
+import RegistroSocio from "../pages/RegistroSocio";
+import RegistroSocioDetalles from "../pages/RegistroSocioDetalles";
+import EsperaAprobacion from "../pages/EsperaAprobacion";
+
+// --- COMPONENTE DE PROTECCIÓN (Definido aquí mismo para que no falle) ---
+const ProtectedRoute = ({ children, allowedRole }) => {
+  const { user, loading } = useAuth();
+
+  if (loading) return null; // O un spinner si prefieres
+
+  if (!user) {
+    return <Navigate to="/login" replace />;
+  }
+
+  if (allowedRole && user.rol !== allowedRole) {
+    return <Navigate to="/home" replace />;
+  }
+
+  return children;
+};
 
 function AppRouter() {
-
   return (
+    <Routes>
+      {/* --- 1. ACCESOS PÚBLICOS --- */}
+      <Route path="/" element={<Navigate to="/home" />} />
+      <Route path="/home" element={<InicioHome />} /> 
+      <Route path="/login" element={<LoginEmail />} />
+      <Route path="/registro-establecimiento" element={<RegistroSocio />} />
+      <Route path="/login-establecimiento" element={<LoginEstablecimiento />} />
 
-    <BrowserRouter>
+      {/* --- 2. MANEJADORES DE TOKENS --- */}
+      <Route path="/check-email" element={<CheckEmail />} />
+      <Route path="/magic-login" element={<MagicLogin tipo="login" />} />
+      <Route path="/verificar-cuenta" element={<MagicLogin tipo="verificacion" />} />
 
-      <Routes>
+      {/* --- 3. RUTAS PROTEGIDAS --- */}
+      <Route 
+        path="/completar-perfil-socio" 
+        element={
+          <ProtectedRoute allowedRole="ESTABLECIMIENTO">
+            <RegistroSocioDetalles />
+          </ProtectedRoute>
+        } 
+      />
 
-        <Route path="/login" element={<LoginEmail />} />
+      <Route 
+        path="/espera-aprobacion" 
+        element={
+          <ProtectedRoute allowedRole="ESTABLECIMIENTO">
+            <EsperaAprobacion />
+          </ProtectedRoute>
+        } 
+      />
 
-        <Route path="/magic-login" element={<MagicLogin />} />
+      <Route 
+        path="/dashboard" 
+        element={
+          <ProtectedRoute allowedRole="ESTABLECIMIENTO">
+            <Dashboard />
+          </ProtectedRoute>
+        } 
+      />
 
-      </Routes>
-
-    </BrowserRouter>
-
+      <Route path="*" element={<Navigate to="/home" replace />} />
+    </Routes>
   );
-
 }
 
 export default AppRouter;

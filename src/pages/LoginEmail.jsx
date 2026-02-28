@@ -1,10 +1,12 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import api from "../api/axios";
 
 function LoginEmail() {
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState({ type: "", text: "" });
   const [isLoading, setIsLoading] = useState(false);
+  const navigate = useNavigate();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -13,7 +15,7 @@ function LoginEmail() {
 
     try {
       await api.post("/auth/login-email/request", { email });
-      setMessage({ type: "success", text: "✨ ¡Enlace enviado! Revisa tu bandeja." });
+      navigate("/check-email", { state: { email } });
     } catch (err) {
       setMessage({ type: "error", text: "Error al conectar con el servidor." });
     } finally {
@@ -71,11 +73,25 @@ function LoginEmail() {
           </button>
         </form>
 
-        <div className="text-center">
-          <button className="text-[#9c8b76] text-sm font-medium hover:text-[#e66a26] transition-colors group">
-            ¿Eres un establecimiento? <span className="underline decoration-[#e66a26]/30 group-hover:decoration-[#e66a26]">Entra aquí</span>
-          </button>
-        </div>
+          <div className="text-center mt-8">
+      <button 
+        onClick={() => navigate('/login-establecimiento')}
+        className="text-[#9c8b76] text-sm font-medium hover:text-[#e66a26] transition-all duration-300 group flex items-center justify-center gap-2 mx-auto"
+      >
+        <span>¿Eres un establecimiento?</span>
+        <span className="underline decoration-[#e66a26]/30 group-hover:decoration-[#e66a26] font-bold transition-all">
+          Entra aquí
+        </span>
+        {/* Flecha sutil que aparece al hacer hover */}
+        <svg 
+          xmlns="http://www.w3.org/2000/svg" 
+          className="h-4 w-4 opacity-0 -translate-x-2 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-300" 
+          fill="none" viewBox="0 0 24 24" stroke="currentColor"
+        >
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7l5 5m0 0l-5 5m5-5H6" />
+        </svg>
+      </button>
+    </div>
 
         {message.text && (
           <div className={`text-sm py-3 px-6 rounded-2xl border text-center font-semibold animate-in fade-in zoom-in-95 ${
