@@ -1,79 +1,241 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { useAuth } from '../auth/AuthContext';
 import { useNavigate } from 'react-router-dom';
+import api from '../api/axios'; 
 
 const Dashboard = () => {
-  const { logout } = useAuth(); // Asumiendo que tu AuthContext tiene logout
+  const { logout } = useAuth(); 
   const navigate = useNavigate();
+  
+  const [dashboardData, setDashboardData] = useState(null);
+  const [loading, setLoading] = useState(true);
 
-  // Datos de prueba (Luego los traerás de tu JWT o de una petición al backend)
-  const user = {
-    name: "Admin Conexa",
-    role: "Administrador",
-    stats: [
-      { label: "Visitas", value: "1,284", icon: "📈" },
-      { label: "Ventas", value: "$420.00", icon: "💰" },
-      { label: "Alertas", value: "3", icon: "🔔" }
-    ]
-  };
+  useEffect(() => {
+    const fetchDashboard = async () => {
+      try {
+        const response = await api.get('/dashboard/me');
+        setDashboardData(response.data);
+        console.log("Datos de la experiencia:", response.data);
+      } catch (error) {
+        console.error("Error cargando el dashboard:", error);
+        if (error.response?.status === 403) navigate('/login');
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchDashboard();
+  }, [navigate]);
+
+  const { 
+    establecimiento, 
+    experiencias, 
+    ventasMes, 
+    balanceMes,
+    ventasTotales 
+  } = dashboardData || {};
+
+  const perfilIncompleto = !establecimiento?.logoBase64 || !establecimiento?.direccion || !establecimiento?.telefono;
 
   const handleLogout = () => {
     logout();
     navigate('/login');
   };
 
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-[#f3f0e9] flex items-center justify-center">
+        <div className="w-12 h-12 border-4 border-[#6d5e4a] border-t-transparent rounded-full animate-spin"></div>
+      </div>
+    );
+  }
+
   return (
-    <div className="min-h-screen bg-[#f3f0e9] p-8 font-sans text-[#6d5e4a]">
-      {/* Header */}
-      <header className="flex justify-between items-center mb-12">
+    <div className="min-h-screen bg-[#f3f0e9] p-4 md:p-8 font-sans text-[#6d5e4a]">
+      
+      {/* HEADER */}
+      <header className="flex justify-between items-center mb-8 max-w-6xl mx-auto">
         <div className="flex items-center gap-4">
-          <img src="/conexa_logo_reducido.png" alt="Logo" className="h-10 w-auto drop-shadow-sm" />
-          <h1 className="text-xl font-bold tracking-tight opacity-80">Dashboard</h1>
+          <div className="p-2 rounded-xl bg-[#f3f0e9] shadow-[4px_4px_8px_#cfccc6,-4px_-4px_8px_#ffffff]">
+            <img src="/conexa_logo_reducido.png" alt="Logo" className="h-8 w-auto" />
+          </div>
+          <h1 className="text-xl font-bold tracking-tight opacity-80 hidden sm:block">Conexa Pass</h1>
         </div>
         
-        <button 
-          onClick={handleLogout}
-          className="px-6 py-2 rounded-xl bg-[#f3f0e9] font-medium shadow-[5px_5px_10px_#cfccc6,-5px_-5px_10px_#ffffff] hover:shadow-[inset_2px_2px_5px_#cfccc6,inset_-2px_-2px_5px_#ffffff] transition-all duration-200"
-        >
-          Cerrar Sesión
-        </button>
+        <div className="flex items-center gap-4">
+          <button 
+            onClick={() => navigate('/configuracion')}
+            className="p-3 rounded-full bg-[#f3f0e9] shadow-[4px_4px_8px_#cfccc6,-4px_-4px_8px_#ffffff] hover:shadow-[inset_2px_2px_5px_#cfccc6] transition-all"
+            title="Configuración"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 opacity-70" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+            </svg>
+          </button>
+
+          <button 
+            onClick={handleLogout}
+            className="px-6 py-2 rounded-xl bg-[#f3f0e9] font-medium shadow-[5px_5px_10px_#cfccc6,-5px_-5px_10px_#ffffff] hover:shadow-[inset_2px_2px_5px_#cfccc6] transition-all"
+          >
+            Salir
+          </button>
+        </div>
       </header>
 
-      <main className="max-w-6xl mx-auto">
-        {/* Bienvenida */}
-        <div className="mb-10">
-          <h2 className="text-3xl font-bold">Hola de nuevo, {user.name} 👋</h2>
-          <p className="text-[#9c8b76]">Esto es lo que está pasando en Conexa hoy.</p>
+      {/* BANNER DE ALERTA */}
+      {perfilIncompleto && (
+        <div className="max-w-6xl mx-auto mb-8 animate-pulse">
+          <div className="bg-amber-50 border-l-4 border-amber-400 p-4 rounded-r-2xl shadow-md flex justify-between items-center">
+            <div className="flex items-center">
+              <span className="text-2xl mr-3">⚠️</span>
+              <div>
+                <p className="font-bold text-amber-800">Tu perfil está incompleto</p>
+                <p className="text-sm text-amber-700">Subí tu logo para que los clientes te identifiquen mejor.</p>
+              </div>
+            </div>
+            <button 
+              onClick={() => navigate('/configuracion')}
+              className="bg-amber-400 text-white px-4 py-2 rounded-lg font-bold text-xs hover:bg-amber-500 transition-colors"
+            >
+              COMPLETAR
+            </button>
+          </div>
+        </div>
+      )}
+
+      <main className="max-w-6xl mx-auto pb-20">
+        
+        {/* BIENVENIDA OPTIMIZADA */}
+        <div className="flex flex-col md:flex-row items-center gap-8 mb-12">
+          <div className="w-40 h-40 rounded-full bg-[#f3f0e9] shadow-[12px_12px_24px_#cfccc6,-12px_-12px_24px_#ffffff] flex items-center justify-center overflow-hidden border-8 border-[#f3f0e9] relative">
+            {establecimiento?.logoBase64 ? (
+              <img 
+                src={`data:image/jpeg;base64,${establecimiento.logoBase64}`} 
+                alt="Logo" 
+                className="w-full h-full object-cover" // Cambiado a object-cover para que rellene el círculo
+              />
+            ) : (
+              <span className="text-6xl font-black opacity-20">{establecimiento?.nombre?.charAt(0)}</span>
+            )}
+          </div>
+          
+          <div className="text-center md:text-left">
+            <div className="inline-block px-4 py-1 rounded-full bg-white/50 text-[#9c8b76] text-[10px] font-black uppercase tracking-widest mb-2 shadow-sm">
+              Establecimiento Socio
+            </div>
+            <h2 className="text-5xl font-black text-[#4a3f31] leading-tight mb-2">
+              {establecimiento?.nombre}
+            </h2>
+            <p className="flex items-center justify-center md:justify-start gap-2 text-[#9c8b76] font-bold">
+              <span className="text-xl">📍</span> {establecimiento?.direccion || 'Ubicación no definida'}
+            </p>
+          </div>
         </div>
 
-        {/* Stats Grid */}
+        {/* STATS */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mb-12">
-          {user.stats.map((stat, index) => (
-            <div 
-              key={index}
-              className="p-6 rounded-[35px] bg-[#f3f0e9] shadow-[15px_15px_30px_#cfccc6,-15px_-15px_30px_#ffffff] flex flex-col items-center justify-center space-y-2 border border-white/20"
-            >
-              <span className="text-3xl">{stat.icon}</span>
-              <span className="text-sm font-medium text-[#9c8b76] uppercase tracking-wider">{stat.label}</span>
-              <span className="text-2xl font-bold">{stat.value}</span>
+          {[
+            { label: "Ventas Mes", value: ventasMes || 0, icon: "🎟️" },
+            { label: "Balance Mes", value: `$${balanceMes?.toLocaleString() || '0'}`, icon: "💳" },
+            { label: "Total Histórico", value: ventasTotales || 0, icon: "📈" }
+          ].map((stat, i) => (
+            <div key={i} className="p-6 rounded-[35px] bg-[#f3f0e9] shadow-[10px_10px_20px_#cfccc6,-10px_-10px_20px_#ffffff] flex flex-col items-center">
+              <span className="text-2xl mb-2">{stat.icon}</span>
+              <span className="text-[10px] font-black text-[#9c8b76] uppercase tracking-widest">{stat.label}</span>
+              <span className="text-2xl font-black mt-1 text-[#4a3f31]">{stat.value}</span>
             </div>
           ))}
         </div>
 
-        {/* Área de Contenido Principal */}
-        <div className="w-full min-h-[300px] rounded-[50px] bg-[#f3f0e9] shadow-[inset_10px_10px_20px_#cfccc6,inset_-10px_-10px_20px_#ffffff] p-8">
-          <h3 className="text-lg font-bold mb-4 flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-            Actividad Reciente
-          </h3>
-          <div className="space-y-4">
-            {/* Fila de ejemplo */}
-            {[1, 2, 3].map((_, i) => (
-              <div key={i} className="flex justify-between items-center p-4 border-b border-[#6d5e4a]/10 last:border-0 opacity-70">
-                <span>Nuevo establecimiento registrado</span>
-                <span className="text-xs font-mono">Hace {i + 1}h</span>
+        {/* CONTENEDOR DE EXPERIENCIAS */}
+        <div className="w-full rounded-[50px] bg-[#f3f0e9] shadow-[inset_8px_8px_16px_#cfccc6,inset_-8px_-8px_16px_#ffffff] p-6 md:p-10">
+          <div className="flex justify-between items-center mb-10 px-4">
+            <h3 className="text-2xl font-black text-[#4a3f31] flex items-center gap-3">
+              <span className="w-4 h-4 rounded-full bg-emerald-500 shadow-[0_0_12px_#10b981]"></span>
+              Mis Experiencias
+            </h3>
+            <button 
+              onClick={() => navigate('/nueva-experiencia')}
+              className="px-6 py-3 rounded-2xl bg-[#6d5e4a] text-[#f3f0e9] font-black text-xs shadow-[6px_6px_12px_#cfccc6] hover:scale-105 active:scale-95 transition-all uppercase tracking-wider"
+            >
+              + Nueva Experiencia
+            </button>
+          </div>
+
+          {/* GRID DE CARDS */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
+            {experiencias?.map((exp) => (
+              <div key={exp.id} className="p-4 rounded-[40px] bg-[#f3f0e9] shadow-[10px_10px_20px_#cfccc6,-10px_-10px_20px_#ffffff] group transition-all hover:translate-y-[-5px]">
+                <div className="aspect-video w-full rounded-[30px] bg-gray-200 mb-4 overflow-hidden shadow-inner relative border-4 border-white/50">
+                  {exp.imagenBase64 ? (
+                    <img 
+                      src={`data:image/jpeg;base64,${exp.imagenBase64}`} 
+                      className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" 
+                      alt={exp.titulo} 
+                    />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center text-gray-400 italic text-xs bg-gray-100">Sin imagen</div>
+                  )}
+                  
+                  {exp.horaApertura && (
+                    <div className="absolute top-3 right-3 bg-white/80 backdrop-blur-md px-3 py-1.5 rounded-2xl shadow-sm">
+                      <p className="text-[10px] font-black text-[#6d5e4a]">🕒 {exp.horaApertura} - {exp.horaCierre}</p>
+                    </div>
+                  )}
+                </div>
+
+                <div className="px-2">
+                  <h4 className="font-black text-lg text-[#4a3f31] mb-1 leading-tight">{exp.titulo}</h4>
+                  
+                  <div className="flex justify-between items-center mb-4">
+                    <p className="text-md text-[#6d5e4a] font-black">${exp.precio?.toLocaleString()}</p>
+                    <span className={`text-[9px] px-3 py-1 rounded-full font-black tracking-tighter ${exp.activo ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}`}>
+                      {exp.activo ? '● ACTIVA' : '○ INACTIVA'}
+                    </span>
+                  </div>
+
+                  <div className="space-y-2 border-t border-[#e5e2db] pt-4 mb-4">
+                    <div className="flex items-center gap-2 text-[10px] font-black uppercase text-[#9c8b76] tracking-tighter">
+                      <span className="text-base">👥</span>
+                      {exp.cuposMax ? `Aforo: ${exp.cuposMax} pers.` : 'Cupo ilimitado'}
+                    </div>
+                    <div className="flex items-center gap-2 text-[10px] font-black uppercase text-[#9c8b76] tracking-tighter">
+                    <span className="text-base">⏱️</span>
+                    {
+                      // Usamos una validación más estricta
+                      (exp.duracionMinutos !== null && exp.duracionMinutos !== undefined && exp.duracionMinutos > 0)
+                        ? `Duración Aproximada: ${exp.duracionMinutos} min` 
+                        : (exp.horaApertura ? 'Abierto en el horario' : 'Tiempo libre')
+                    }
+                  </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <button 
+                      onClick={() => navigate(`/experiencia/editar/${exp.id}`)}
+                      className="py-3 rounded-2xl bg-[#f3f0e9] shadow-[4px_4px_8px_#cfccc6,-4px_-4px_8px_#ffffff] text-[10px] font-black hover:shadow-inner transition-all active:scale-95 uppercase"
+                    > 
+                      Editar 
+                    </button>
+                    <button 
+                      onClick={() => navigate(`/experiencia/stats/${exp.id}`)}
+                      className="py-3 rounded-2xl bg-[#6d5e4a] text-white shadow-[4px_4px_8px_#cfccc6] text-[10px] font-black hover:opacity-90 transition-all active:scale-95 uppercase"
+                    > 
+                      Métricas 
+                    </button>
+                  </div>
+                </div>
               </div>
             ))}
+
+            {/* CARD VACÍA / ADD NEW */}
+            <div 
+              onClick={() => navigate('/nueva-experiencia')}
+              className="rounded-[40px] border-4 border-dashed border-[#cfccc6] flex flex-col items-center justify-center p-8 opacity-40 hover:opacity-80 cursor-pointer transition-all hover:bg-white/20"
+            >
+              <span className="text-5xl mb-2">➕</span>
+              <p className="font-black text-xs uppercase tracking-widest">Nueva Experiencia</p>
+            </div>
           </div>
         </div>
       </main>
