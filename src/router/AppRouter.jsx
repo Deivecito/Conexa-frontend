@@ -1,4 +1,4 @@
-import { Routes, Route, Navigate } from "react-router-dom"; // 🚩 Eliminado BrowserRouter de aquí
+import { Routes, Route, Navigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";  
 
 // Importación de Páginas
@@ -11,6 +11,11 @@ import LoginEstablecimiento from "../pages/LoginEstablecimiento";
 import RegistroSocio from "../pages/RegistroSocio";
 import RegistroSocioDetalles from "../pages/RegistroSocioDetalles";
 import EsperaAprobacion from "../pages/EsperaAprobacion";
+import ConfiguracionEstablecimiento from "../pages/ConfiguracionEstablecimiento";
+import Configuracion from "../pages/Configuracion";
+import NuevaExperiencia from "../pages/NuevaExperiencia";
+import EditarExperiencia from "../pages/EditarExperiencia";
+import MetricasExperiencia from "../pages/MetricasExperiencia";
 
 // --- COMPONENTE DE PROTECCIÓN (Definido aquí mismo para que no falle) ---
 const ProtectedRoute = ({ children, allowedRole }) => {
@@ -45,11 +50,59 @@ function AppRouter() {
       <Route path="/verificar-cuenta" element={<MagicLogin tipo="verificacion" />} />
 
       {/* --- 3. RUTAS PROTEGIDAS --- */}
+
       <Route 
         path="/completar-perfil-socio" 
         element={
           <ProtectedRoute allowedRole="ESTABLECIMIENTO">
             <RegistroSocioDetalles />
+          </ProtectedRoute>
+        } 
+      />
+
+
+            <Route 
+        path="/experiencia/stats/:id" 
+        element={
+          <ProtectedRoute allowedRole="ESTABLECIMIENTO">
+            <MetricasExperiencia/>
+          </ProtectedRoute>
+        } 
+      />
+
+        <Route 
+        path="/experiencia/editar/:id" 
+        element={
+          <ProtectedRoute allowedRole="ESTABLECIMIENTO">
+            <EditarExperiencia />
+          </ProtectedRoute>
+        } 
+      />
+
+            <Route 
+        path="/nueva-experiencia" 
+        element={
+          <ProtectedRoute allowedRole="ESTABLECIMIENTO">
+            <NuevaExperiencia />
+          </ProtectedRoute>
+        } 
+      />
+
+
+      <Route 
+        path="/configuracion-establecimiento" 
+        element={
+          <ProtectedRoute allowedRole="ESTABLECIMIENTO">
+            <ConfiguracionEstablecimiento />
+          </ProtectedRoute>
+        } 
+      />
+
+       <Route 
+        path="/configuracion" 
+        element={
+          <ProtectedRoute allowedRole="ESTABLECIMIENTO">
+            <Configuracion />
           </ProtectedRoute>
         } 
       />
