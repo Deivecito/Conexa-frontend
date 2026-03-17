@@ -40,7 +40,7 @@ const RegistroSocioDetalles = () => {
       
       navigate('/espera-aprobacion'); 
     } catch (err) {
-      console.error("Error completo:", err.response); // Debug pro
+      console.error("Error completo:", err.response);
       setError(err.response?.data?.message || 'Error al guardar los datos del negocio');
     } finally {
       setLoading(false);

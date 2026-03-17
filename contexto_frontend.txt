@@ -1,0 +1,3799 @@
+
+--- ARCHIVO: src/api/axios.js ---
+
+import axios from "axios";
+
+const api = axios.create({
+  baseURL: "http://localhost:8080"
+});
+
+api.interceptors.request.use((config) => {
+
+  const token = localStorage.getItem("token");
+
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+
+  return config;
+
+}); api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (error.response && error.response.status === 401) {
+      // Si el token no sirve, limpiamos y mandamos al login
+      localStorage.removeItem("token");
+      window.location.href = "/login";
+    }
+    return Promise.reject(error);
+  }
+);
+
+export default api;
+--- ARCHIVO: src/main.jsx ---
+
+// main.jsx
+import React from 'react'
+import ReactDOM from 'react-dom/client'
+import App from './App'
+import { BrowserRouter } from 'react-router-dom'
+import { AuthProvider } from './auth/AuthContext' // Ajusta la ruta
+import './index.css'
+
+ReactDOM.createRoot(document.getElementById('root')).render(
+  <React.StrictMode>
+    <BrowserRouter>
+      <AuthProvider>
+        <App />
+      </AuthProvider>
+    </BrowserRouter>
+  </React.StrictMode>
+)
+--- ARCHIVO: src/router/AppRouter.jsx ---
+
+import { Routes, Route, Navigate } from "react-router-dom";
+import { useAuth } from "../auth/AuthContext";  
+
+// Importación de Páginas
+import LoginEmail from "../pages/LoginEmail";
+import MagicLogin from "../pages/MagicLogin";
+import CheckEmail from "../pages/CheckEmail"; 
+import Dashboard from "../pages/Dashboard";
+import InicioHome from "../pages/InicioHome";
+import LoginEstablecimiento from "../pages/LoginEstablecimiento";
+import RegistroSocio from "../pages/RegistroSocio";
+import RegistroSocioDetalles from "../pages/RegistroSocioDetalles";
+import EsperaAprobacion from "../pages/EsperaAprobacion";
+import ConfiguracionEstablecimiento from "../pages/ConfiguracionEstablecimiento";
+import Configuracion from "../pages/Configuracion";
+import NuevaExperiencia from "../pages/NuevaExperiencia";
+import EditarExperiencia from "../pages/EditarExperiencia";
+import MetricasExperiencia from "../pages/MetricasExperiencia";
+import ExperienciaCalendario from "../pages/ExperienciaCalendario";
+import Layout from "../components/Layout";
+import MisEntradas from "../pages/MisEntradas";
+import Perfil from "../pages/Perfil";
+import ExperienciaDetallePublica from "../pages/ExperienciaDetallePublica";
+
+const ProtectedRoute = ({ children, allowedRole }) => {
+  const { user, loading } = useAuth();
+
+  if (loading) return null; 
+
+  if (!user) {
+    return <Navigate to="/login" replace />;
+  }
+
+  if (allowedRole && user.rol !== allowedRole) {
+    return <Navigate to="/home" replace />;
+  }
+
+  return children;
+};
+
+function AppRouter() {
+  return (
+    <Routes>
+      {/* --- 1. ACCESOS PÚBLICOS --- */}
+      <Route path="/" element={<Navigate to="/home" />} />
+      
+      {/* El Home ahora lleva Layout */}
+      <Route path="/home" element={<Layout><InicioHome /></Layout>} /> 
+      <Route path="/experiencia/:id" element={<Layout><ExperienciaDetallePublica /></Layout>} /> 
+      
+      <Route path="/login" element={<LoginEmail />} />
+      <Route path="/registro-establecimiento" element={<RegistroSocio />} />
+      <Route path="/login-establecimiento" element={<LoginEstablecimiento />} />
+
+      {/* --- 2. MANEJADORES DE TOKENS --- */}
+      <Route path="/check-email" element={<CheckEmail />} />
+      <Route path="/magic-login" element={<MagicLogin tipo="login" />} />
+      <Route path="/verificar-cuenta" element={<MagicLogin tipo="verificacion" />} />
+
+      {/* --- 3. RUTAS PROTEGIDAS CON LAYOUT --- */}
+      {/* --- 4. RUTAS PROTEGIDAS (TURISTA / USUARIO) --- */}
+      
+      <Route 
+        path="/mis-entradas" 
+        element={
+          <ProtectedRoute allowedRole="USUARIO"> 
+            <Layout><MisEntradas /></Layout>
+          </ProtectedRoute>
+        } 
+      />
+
+      <Route 
+        path="/perfil" 
+        element={
+          <ProtectedRoute allowedRole="USUARIO">
+            <Layout><Perfil /></Layout>
+          </ProtectedRoute>
+        } 
+      />
+
+      <Route 
+        path="/dashboard" 
+        element={
+          <ProtectedRoute allowedRole="ESTABLECIMIENTO">
+            <Layout><Dashboard /></Layout>
+          </ProtectedRoute>
+        } 
+      />
+
+      <Route 
+        path="/configuracion" 
+        element={
+          <ProtectedRoute allowedRole="ESTABLECIMIENTO">
+            <Layout><Configuracion /></Layout>
+          </ProtectedRoute>
+        } 
+      />
+
+      <Route 
+        path="/nueva-experiencia" 
+        element={
+          <ProtectedRoute allowedRole="ESTABLECIMIENTO">
+            <Layout><NuevaExperiencia /></Layout>
+          </ProtectedRoute>
+        } 
+      />
+
+      <Route 
+        path="/experiencia/editar/:id" 
+        element={
+          <ProtectedRoute allowedRole="ESTABLECIMIENTO">
+            <Layout><EditarExperiencia /></Layout>
+          </ProtectedRoute>
+        } 
+      />
+
+      <Route 
+        path="/experiencia/stats/:id" 
+        element={
+          <ProtectedRoute allowedRole="ESTABLECIMIENTO">
+            <Layout><MetricasExperiencia/></Layout>
+          </ProtectedRoute>
+        } 
+      />
+
+
+      <Route 
+          path="/configuracion-establecimiento" 
+          element={
+            <ProtectedRoute allowedRole="ESTABLECIMIENTO">
+              <Layout><ConfiguracionEstablecimiento/></Layout>
+            </ProtectedRoute>
+          } 
+        />
+
+
+      <Route 
+        path="/experiencia/calendario/:id" 
+        element={
+          <ProtectedRoute allowedRole="ESTABLECIMIENTO">
+            <Layout><ExperienciaCalendario/></Layout>
+          </ProtectedRoute>
+        } 
+      />
+
+      {/* Estas las dejo sin Layout por ahora para que el socio complete su registro a pantalla limpia */}
+      <Route 
+        path="/completar-perfil-socio" 
+        element={
+          <ProtectedRoute allowedRole="ESTABLECIMIENTO">
+            <RegistroSocioDetalles />
+          </ProtectedRoute>
+        } 
+      />
+
+      <Route 
+        path="/espera-aprobacion" 
+        element={
+          <ProtectedRoute allowedRole="ESTABLECIMIENTO">
+            <EsperaAprobacion />
+          </ProtectedRoute>
+        } 
+      />
+
+      <Route path="*" element={<Navigate to="/home" replace />} />
+    </Routes>
+  );
+}
+
+export default AppRouter;
+--- ARCHIVO: src/App.jsx ---
+
+import AppRouter from "./router/AppRouter";
+
+function App() {
+  return <AppRouter />;
+}
+
+export default App;
+--- ARCHIVO: src/auth/AuthContext.jsx ---
+
+import { createContext, useContext, useState, useEffect } from "react";
+import { jwtDecode } from "jwt-decode";
+
+const AuthContext = createContext();
+
+export const AuthProvider = ({ children }) => {
+  const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const checkAuth = () => {
+      const token = localStorage.getItem("token");
+      const estId = localStorage.getItem("establecimientoId"); // 🚩 Recuperar extra
+      const estActivo = localStorage.getItem("establecimientoActivo") === "true"; // 🚩 Recuperar extra
+
+      if (token) {
+        try {
+          const decoded = jwtDecode(token);
+          const currentTime = Date.now() / 1000;
+
+          if (decoded.exp < currentTime) {
+            logout();
+          } else {
+            setUser({
+              email: decoded.sub,
+              rol: decoded.rol,
+              establecimientoId: estId || null, // 🚩 Lo inyectamos al estado global
+              establecimientoActivo: estActivo || false
+            });
+          }
+        } catch (error) {
+          logout();
+        }
+      }
+      setLoading(false);
+    };
+
+    checkAuth();
+  }, []);
+
+  // 🚩 Modificamos login para recibir los datos del local
+  const login = (token, establecimientoId = null, establecimientoActivo = false) => {
+    localStorage.setItem("token", token);
+    
+    // Guardamos los datos extras en localStorage para que persistan al recargar
+    if (establecimientoId) localStorage.setItem("establecimientoId", establecimientoId);
+    localStorage.setItem("establecimientoActivo", establecimientoActivo);
+
+    const decoded = jwtDecode(token);
+    const userData = { 
+      email: decoded.sub, 
+      rol: decoded.rol,
+      establecimientoId,
+      establecimientoActivo
+    };
+    
+    setUser(userData);
+    return userData.rol;
+  };
+
+  const logout = () => {
+    localStorage.removeItem("token");
+    localStorage.removeItem("establecimientoId");
+    localStorage.removeItem("establecimientoActivo");
+    setUser(null);
+  };
+
+  return (
+    <AuthContext.Provider value={{ user, login, logout, loading }}>
+      {children}
+    </AuthContext.Provider>
+  );
+};
+
+export const useAuth = () => useContext(AuthContext);
+--- ARCHIVO: src/pages/ImageCropper.jsx ---
+
+import React, { useState, useCallback } from 'react'
+import Cropper from 'react-easy-crop'
+
+const ImageCropper = ({ image, onCropComplete, onCancel, aspect = 1 }) => {
+  const [crop, setCrop] = useState({ x: 0, y: 0 })
+  const [zoom, setZoom] = useState(1)
+  const [croppedAreaPixels, setCroppedAreaPixels] = useState(null)
+
+  const onCropChange = (crop) => setCrop(crop)
+  const onZoomChange = (zoom) => setZoom(zoom)
+
+  const onCropInteractionComplete = useCallback((_croppedArea, croppedAreaPixels) => {
+    setCroppedAreaPixels(croppedAreaPixels)
+  }, [])
+
+  const createPlaceholderAndCrop = async () => {
+    try {
+      const canvas = document.createElement('canvas')
+      const img = new Image()
+      img.src = image
+      
+      // Esperamos a que la imagen cargue para poder dibujarla en el canvas
+      await new Promise((resolve, reject) => {
+        img.onload = resolve
+        img.onerror = reject
+      })
+
+      const ctx = canvas.getContext('2d')
+      
+      // Definimos el tamaño del resultado (400x400 es ideal para logos)
+      canvas.width = 400
+      canvas.height = 400
+
+      // 🚩 PASO CLAVE 1: Limpiar el canvas para asegurar transparencia total
+      // Eliminamos el fillStyle blanco anterior para que no "pise" el canal alfa
+      ctx.clearRect(0, 0, canvas.width, canvas.height)
+
+      // Dibujamos la imagen recortada según los píxeles seleccionados
+      ctx.drawImage(
+        img,
+        croppedAreaPixels.x,
+        croppedAreaPixels.y,
+        croppedAreaPixels.width,
+        croppedAreaPixels.height,
+        0,
+        0,
+        400,
+        400
+      )
+
+      // 🚩 PASO CLAVE 2: Exportar como PNG
+      // 'image/png' es el único que mantendrá la transparencia para el QR en el backend
+      const base64Image = canvas.toDataURL('image/png')
+      
+      onCropComplete(base64Image)
+    } catch (e) {
+      console.error("Error al procesar el recorte:", e)
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-black/90 p-4 backdrop-blur-sm">
+      {/* Contenedor del Cropper */}
+      <div className="relative w-full max-w-lg h-80 md:h-96 bg-gray-800 rounded-3xl overflow-hidden shadow-2xl">
+        <Cropper
+          image={image}
+          crop={crop}
+          zoom={zoom}
+          onCropChange={onCropChange}
+          onCropComplete={onCropInteractionComplete}
+          onZoomChange={onZoomChange}
+          aspect={aspect}
+          restrictPosition={false} 
+          minZoom={0.5}             
+          maxZoom={3}               
+          zoomWithScroll={true}     
+        />
+      </div>
+      
+      {/* Control de Zoom */}
+      <div className="w-full max-w-lg mt-8 px-6 py-4 bg-white/10 rounded-2xl backdrop-blur-md">
+        <div className="flex justify-between mb-2">
+          <label className="text-white text-[10px] font-black uppercase tracking-[0.2em]">Zoom Gradual</label>
+          <span className="text-white text-[10px] font-bold">{Math.round(zoom * 100)}%</span>
+        </div>
+        <input
+          type="range"
+          value={zoom}
+          min={0.5}
+          max={3}
+          step={0.01}
+          onChange={(e) => setZoom(parseFloat(e.target.value))}
+          className="w-full h-1.5 bg-gray-600 rounded-lg appearance-none cursor-pointer accent-[#6d5e4a]"
+        />
+      </div>
+      
+      {/* Botones de acción */}
+      <div className="mt-8 flex gap-4">
+        <button 
+          onClick={onCancel}
+          className="px-8 py-3 bg-white/10 text-white rounded-2xl font-bold hover:bg-white/20 transition-all text-sm uppercase tracking-widest"
+        >
+          Cancelar
+        </button>
+        <button 
+          onClick={createPlaceholderAndCrop}
+          className="px-8 py-3 bg-[#6d5e4a] text-white rounded-2xl font-bold shadow-lg hover:scale-105 active:scale-95 transition-all text-sm uppercase tracking-widest"
+        >
+          Aplicar Logo
+        </button>
+      </div>
+    </div>
+  )
+}
+
+export default ImageCropper
+--- ARCHIVO: src/pages/Configuracion.jsx ---
+
+import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import api from '../api/axios';
+import Swal from 'sweetalert2';
+import { Eye, RefreshCw } from 'lucide-react'; 
+
+// Componente actualizado para mostrar la imagen real del Back
+const TicketPreview = ({ imageUrl, loadingImage }) => (
+  <div className="mt-8 group animate-fade-in">
+    <div className="flex items-center gap-2 mb-4 ml-4">
+      <Eye size={14} className="opacity-40" />
+      <h4 className="text-[10px] font-black uppercase tracking-widest opacity-40">Previsualización del Ticket Digital</h4>
+    </div>
+    
+    <div className="relative overflow-hidden bg-[#f3f0e9] rounded-[2.5rem] shadow-[10px_10px_20px_#cfccc6,-10px_-10px_20px_#ffffff] max-w-2xl border border-white/20 min-h-[250px] flex items-center justify-center">
+      
+      {loadingImage ? (
+        <div className="flex flex-col items-center gap-3 opacity-40">
+          <RefreshCw className="animate-spin" size={24} />
+          <span className="text-[9px] font-black uppercase tracking-widest">Generando Ticket...</span>
+        </div>
+      ) : imageUrl ? (
+        <img 
+          src={imageUrl} 
+          alt="Vista previa" 
+          className="w-full h-auto object-contain animate-fade-in"
+        />
+      ) : (
+        <div className="opacity-20 text-[10px] font-black uppercase">Esperando datos del local...</div>
+      )}
+
+      {/* Badge flotante */}
+      <div className="absolute top-4 right-8 z-10 bg-[#e66a26] text-white text-[7px] font-black px-3 py-1 rounded-full uppercase tracking-widest shadow-lg rotate-3">
+        Muestra de Cliente
+      </div>
+    </div>
+  </div>
+);
+
+const Configuracion = () => {
+  const navigate = useNavigate();
+  const [loading, setLoading] = useState(false);
+  
+  // --- NUEVOS ESTADOS PARA EL TICKET ---
+  const [establecimientoId, setEstablecimientoId] = useState(null);
+  const [ticketUrl, setTicketUrl] = useState(null);
+  const [loadingPreview, setLoadingPreview] = useState(true);
+
+  const [formData, setFormData] = useState({
+    instagramUrl: '',
+    facebook: '',
+    emailMercadoPago: '',
+    rut: '',
+    politicaCancelacion: '',
+    mpVinculado: false
+  });
+
+  const swalConfig = {
+    background: '#f3f0e9',
+    color: '#6d5e4a',
+    confirmButtonColor: '#6d5e4a',
+    borderRadius: '25px',
+  };
+
+  // Función para llamar a tu nuevo endpoint de Java
+  const fetchTicketPreview = async (id) => {
+    setLoadingPreview(true);
+    try {
+      const response = await api.get(`/api/qr/${id}/ticket-preview`);
+      console.log("Respuesta del endpoint:", response.data);
+      if (response.data && response.data.preview) {
+        setTicketUrl(response.data.preview);
+      }
+    } catch (error) {
+      console.error("Error obteniendo ticket preview:", error);
+    } finally {
+      setLoadingPreview(false);
+    }
+  };
+
+  useEffect(() => {
+    const loadConfig = async () => {
+      try {
+        const response = await api.get('/dashboard/me');
+        const { establecimiento } = response.data;
+        if (establecimiento) {
+          setEstablecimientoId(establecimiento.id);
+          setFormData({
+            instagramUrl: establecimiento.instagramUrl || '',
+            facebook: establecimiento.facebook || '',
+            emailMercadoPago: establecimiento.emailMercadoPago || '',
+            rut: establecimiento.rut || '',
+            politicaCancelacion: establecimiento.politicaCancelacion || '',
+            mpVinculado: establecimiento.mpVinculado || false
+          });
+          
+          // Lanzamos la carga de la imagen
+          fetchTicketPreview(establecimiento.id);
+        }
+      } catch (error) {
+        console.error("Error al cargar configuración", error);
+      }
+    };
+    loadConfig();
+  }, []);
+
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+    setFormData(prev => ({ ...prev, [name]: value }));
+  };
+
+  const handleVerificarEmail = async () => {
+    if (!formData.emailMercadoPago) {
+      Swal.fire({ ...swalConfig, icon: 'warning', title: 'Atención', text: 'Ingresa un email de Mercado Pago primero.' });
+      return;
+    }
+    try {
+      setLoading(true);
+      await api.post(`/verificacion/${establecimientoId}/enviar-verificacion`);
+      setLoading(false);
+      const { value: codigo } = await Swal.fire({
+        title: 'Verifica tu cuenta',
+        text: `Ingresa el código enviado a ${formData.emailMercadoPago}`,
+        input: 'text',
+        inputPlaceholder: '000000',
+        showCancelButton: true,
+        confirmButtonText: 'Validar Código',
+        ...swalConfig,
+        inputAttributes: { maxlength: 6 },
+        preConfirm: (value) => {
+          if (!value || value.length < 6) Swal.showValidationMessage('El código debe tener 6 dígitos');
+          return value;
+        }
+      });
+      if (codigo) {
+        setLoading(true);
+        await api.post(`/verificacion/${establecimientoId}/validar-codigo`, { codigo, emailMercadoPago: formData.emailMercadoPago });
+        setFormData(prev => ({ ...prev, mpVinculado: true }));
+        Swal.fire({ ...swalConfig, icon: 'success', title: '¡Verificado!', text: 'Cuenta vinculada con éxito.' });
+      }
+    } catch (error) {
+      Swal.fire({ ...swalConfig, icon: 'error', title: 'Error', text: error.response?.data || 'Código incorrecto.' });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    try {
+      await api.put(`/api/v1/establecimientos/${establecimientoId}`, formData); 
+      Swal.fire({ ...swalConfig, icon: 'success', title: '¡Guardado!', timer: 1500, showConfirmButton: false });
+      navigate('/dashboard');
+    } catch (error) {
+      Swal.fire({ ...swalConfig, icon: 'error', title: 'Error', text: 'No se pudo guardar.' });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-[#f3f0e9] p-4 md:p-8 text-[#6d5e4a]">
+      <div className="max-w-4xl mx-auto pb-20">
+        <button onClick={() => navigate('/dashboard')} className="mb-8 flex items-center gap-2 font-black text-xs opacity-40 hover:opacity-100 transition-all uppercase tracking-widest">
+          ← Volver al Dashboard
+        </button>
+
+        <h2 className="text-4xl font-black mb-10 tracking-tighter italic">Configuración Operativa</h2>
+
+        <form onSubmit={handleSubmit} className="space-y-10">
+          
+          {/* SECCIÓN IDENTIDAD */}
+          <div className="space-y-6">
+            <div className="rounded-[45px] bg-white/30 shadow-[10px_10px_20px_#cfccc6] p-8 border-2 border-dashed border-[#6d5e4a]/10 flex flex-col md:flex-row items-center justify-between gap-6">
+              <div>
+                <h3 className="text-lg font-black tracking-tight">Identidad Visual</h3>
+                <p className="text-[10px] font-bold opacity-50 uppercase tracking-widest mt-1">Logo y fotos del establecimiento</p>
+              </div>
+              <button type="button" onClick={() => navigate('/configuracion-establecimiento')} className="px-6 py-3 rounded-2xl bg-[#6d5e4a] text-white font-black text-[10px] uppercase tracking-widest shadow-lg hover:scale-105 transition-all">
+                Editar Perfil Público
+              </button>
+            </div>
+            
+            {/* TICKET REAL DESDE EL BACKEND */}
+            <TicketPreview imageUrl={ticketUrl} loadingImage={loadingPreview} />
+          </div>
+
+          {/* COMUNICACIÓN */}
+          <div className="rounded-[45px] bg-[#f3f0e9] shadow-[15px_15px_30px_#cfccc6,-15px_-15px_30px_#ffffff] p-8 md:p-10 border border-white/40 space-y-8">
+            <h3 className="text-sm font-black uppercase tracking-[0.2em] opacity-80">📱 Comunicación</h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+              <div className="flex flex-col gap-3">
+                <label className="text-[10px] font-black uppercase tracking-widest opacity-40 ml-4">Instagram</label>
+                <input name="instagramUrl" value={formData.instagramUrl} onChange={handleChange} placeholder="@usuario" className="bg-[#f3f0e9] shadow-[inset_4px_4px_8px_#cfccc6,inset_-4px_-4px_8px_#ffffff] rounded-2xl p-4 outline-none font-bold placeholder:opacity-20" />
+              </div>
+              <div className="flex flex-col gap-3">
+                <label className="text-[10px] font-black uppercase tracking-widest opacity-40 ml-4">Facebook</label>
+                <input name="facebook" value={formData.facebook} onChange={handleChange} placeholder="facebook.com/pagina" className="bg-[#f3f0e9] shadow-[inset_4px_4px_8px_#cfccc6,inset_-4px_-4px_8px_#ffffff] rounded-2xl p-4 outline-none font-bold placeholder:opacity-20" />
+              </div>
+            </div>
+          </div>
+
+          {/* COBROS */}
+          <div className="rounded-[45px] bg-[#f3f0e9] shadow-[15px_15px_30px_#cfccc6,-15px_-15px_30px_#ffffff] p-8 md:p-10 border border-white/40 space-y-8">
+            <h3 className="text-sm font-black uppercase tracking-[0.2em] opacity-80">💰 Cobros</h3>
+            <div className="flex flex-col md:flex-row gap-6 items-end">
+              <div className="flex-1 flex flex-col gap-3 w-full">
+                <label className="text-[10px] font-black uppercase tracking-widest opacity-40 ml-4">Email de Mercado Pago</label>
+                <div className="relative">
+                  <input 
+                    name="emailMercadoPago" value={formData.emailMercadoPago} onChange={handleChange}
+                    disabled={formData.mpVinculado}
+                    className={`w-full bg-white/50 rounded-2xl p-4 pr-24 outline-none font-black ${formData.mpVinculado ? 'text-emerald-600' : 'text-blue-600'}`}
+                  />
+                  {!formData.mpVinculado && (
+                    <button type="button" onClick={handleVerificarEmail} className="absolute right-2 top-2 bottom-2 px-3 bg-[#6d5e4a] text-white rounded-xl text-[9px] font-black uppercase active:scale-95 transition-all">Verificar</button>
+                  )}
+                </div>
+              </div>
+              <div className={`px-6 py-4 rounded-2xl text-[9px] font-black uppercase tracking-widest shadow-inner whitespace-nowrap ${formData.mpVinculado ? 'bg-emerald-100 text-emerald-600' : 'bg-amber-100 text-amber-600'}`}>
+                {formData.mpVinculado ? '✓ Verificado' : '⚠ Pendiente'}
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-3">
+              <label className="text-[10px] font-black uppercase tracking-widest opacity-40 ml-4">Identificación Fiscal (RUT/CUIT)</label>
+              <input name="rut" value={formData.rut} onChange={handleChange} placeholder="21XXXXXXXX00XX" className="bg-[#f3f0e9] shadow-[inset_4px_4px_8px_#cfccc6,inset_-4px_-4px_8px_#ffffff] rounded-2xl p-4 outline-none w-full font-bold placeholder:opacity-20" />
+            </div>
+          </div>
+
+          <button type="submit" disabled={loading} className="w-full py-6 rounded-[35px] bg-[#6d5e4a] text-white font-black text-xs uppercase tracking-[0.3em] shadow-xl hover:shadow-[#cfccc6] active:scale-[0.98] transition-all disabled:opacity-50">
+            {loading ? "Sincronizando..." : "Guardar Preferencias Operativas"}
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+};
+
+export default Configuracion;
+--- ARCHIVO: src/pages/ConfiguracionEstablecimiento.jsx ---
+
+import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import api from '../api/axios';
+import ImageCropper from './ImageCropper';
+
+const ConfiguracionEstablecimiento = () => {
+  const navigate = useNavigate();
+  const [loading, setLoading] = useState(false);
+  const [tempImage, setTempImage] = useState(null); 
+  const [showCropper, setShowCropper] = useState(false);
+  const [establecimientoId, setEstablecimientoId] = useState(null);
+  const [formData, setFormData] = useState({
+    nombre: '',
+    direccion: '',
+    telefonoContacto: '',
+    categoria: '',
+    logoBase64: ''
+  });
+
+  useEffect(() => {
+    const loadDatos = async () => {
+      try {
+        const response = await api.get('/dashboard/me');
+        const { establecimiento, telefonoContacto } = response.data;
+
+        if (establecimiento) {
+          setEstablecimientoId(establecimiento.id); 
+          setFormData({
+            nombre: establecimiento.nombre || '',
+            direccion: establecimiento.direccion || '',
+            telefonoContacto: telefonoContacto || establecimiento.telefonoContacto || '', 
+            categoria: establecimiento.categoria || '',
+            logoBase64: establecimiento.logoBase64 || ''
+          });
+        }
+      } catch (error) {
+        console.error("Error cargando datos", error);
+      }
+    };
+    loadDatos();
+  }, []);
+
+  const handleFileSelect = (e) => {
+    if (e.target.files && e.target.files.length > 0) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        setTempImage(reader.result);
+        setShowCropper(true);
+      };
+      reader.readAsDataURL(e.target.files[0]);
+    }
+  };
+
+  const onCropDone = (base64Cropped) => {
+    const cleanBase64 = base64Cropped.replace(/^data:image\/\w+;base64,/, "");
+    setFormData({ ...formData, logoBase64: cleanBase64 });
+    setShowCropper(false);
+    setTempImage(null);
+  };
+
+  const onCropCancel = () => {
+    setShowCropper(false);
+    setTempImage(null);
+  };
+
+  const handleChange = (e) => {
+    setFormData({ ...formData, [e.target.name]: e.target.value });
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    try {
+      const datosParaEnviar = {
+        nombre: formData.nombre,
+        direccion: formData.direccion,
+        categoria: formData.categoria,
+        telefonoContacto: formData.telefonoContacto, 
+        logoBase64: formData.logoBase64
+      };
+
+      await api.put(`/api/v1/establecimientos/${establecimientoId}`, datosParaEnviar);
+      navigate('/dashboard');
+    } catch (error) {
+      console.error("Error al guardar:", error);
+      alert("Hubo un error al guardar los cambios.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-[#f3f0e9] p-4 md:p-8 text-[#6d5e4a]">
+      
+      {/* MODAL DEL RECORTE */}
+      {showCropper && (
+        <ImageCropper 
+          image={tempImage} 
+          onCropComplete={onCropDone} 
+          onCancel={onCropCancel} 
+        />
+      )}
+
+      <div className="max-w-3xl mx-auto">
+        <button 
+          onClick={() => navigate('/dashboard')}
+          className="mb-8 flex items-center gap-2 font-bold opacity-60 hover:opacity-100 transition-opacity"
+        >
+          ← Volver al Dashboard
+        </button>
+
+        <div className="rounded-[40px] bg-[#f3f0e9] shadow-[15px_15px_30px_#cfccc6,-15px_-15px_30px_#ffffff] p-8 md:p-12">
+          <h2 className="text-3xl font-black mb-8">Configuración del Perfil</h2>
+
+          <form onSubmit={handleSubmit} className="space-y-8">
+            
+            <div className="flex flex-col items-center gap-4">
+              <div className="w-32 h-32 rounded-[40px] shadow-[8px_8px_16px_#cfccc6,-8px_-8px_16px_#ffffff] flex items-center justify-center overflow-hidden border-4">
+                {formData.logoBase64 ? (
+                  <img 
+                    src={`data:image/png;base64,${formData.logoBase64}`} 
+                    className="w-full h-full object-contain p-2" 
+                    alt="Logo" 
+                  />
+                ) : (
+                  <span className="text-4xl opacity-20">📷</span>
+                )}
+              </div>
+              
+              <label className="cursor-pointer text-sm font-bold bg-[#6d5e4a] text-white px-4 py-2 rounded-full shadow-lg active:scale-95 transition-transform">
+                SELECCIONAR LOGO
+                <input 
+                  type="file" 
+                  className="hidden" 
+                  onChange={handleFileSelect} 
+                  accept="image/*" 
+                />
+              </label>
+              <p className="text-[10px] uppercase tracking-widest opacity-40 font-bold">Recomendado: Cuadrado 1:1</p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="flex flex-col gap-2">
+                <label className="text-xs font-bold uppercase tracking-widest opacity-60 ml-2">Nombre del Establecimiento</label>
+                <input 
+                  name="nombre" value={formData.nombre} onChange={handleChange}
+                  className="bg-[#f3f0e9] shadow-[inset_4px_4px_8px_#cfccc6,inset_-4px_-4px_8px_#ffffff] rounded-2xl p-4 outline-none focus:shadow-[inset_6px_6px_12px_#cfccc6]"
+                />
+              </div>
+              <div className="flex flex-col gap-2">
+                <label className="text-xs font-bold uppercase tracking-widest opacity-60 ml-2">Teléfono</label>
+                <input 
+                  name="telefonoContacto" value={formData.telefonoContacto} onChange={handleChange}
+                  className="bg-[#f3f0e9] shadow-[inset_4px_4px_8px_#cfccc6,inset_-4px_-4px_8px_#ffffff] rounded-2xl p-4 outline-none"
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-2">
+              <label className="text-xs font-bold uppercase tracking-widest opacity-60 ml-2">Dirección Completa</label>
+              <input 
+                name="direccion" value={formData.direccion} onChange={handleChange}
+                className="bg-[#f3f0e9] shadow-[inset_4px_4px_8px_#cfccc6,inset_-4px_-4px_8px_#ffffff] rounded-2xl p-4 outline-none"
+              />
+            </div>
+
+            <button 
+              type="submit"
+              disabled={loading}
+              className="w-full py-4 rounded-2xl bg-[#6d5e4a] text-[#f3f0e9] font-black text-lg shadow-[8px_8px_16px_#cfccc6] hover:scale-[1.02] transition-transform active:scale-95 disabled:opacity-50"
+            >
+              {loading ? "GUARDANDO..." : "GUARDAR CAMBIOS"}
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default ConfiguracionEstablecimiento;
+--- ARCHIVO: src/pages/VerificationStatus.jsx ---
+
+import { useEffect, useState } from "react";
+import { useSearchParams, useNavigate } from "react-router-dom";
+import api from "../api/axios";
+import { useAuth } from "../auth/AuthContext";
+
+const VerificationStatus = () => {
+  const [params] = useSearchParams();
+  const { login } = useAuth();
+  const navigate = useNavigate();
+  const [status, setStatus] = useState("verifying"); // verifying, success, error
+
+  useEffect(() => {
+    const token = params.get("token");
+    if (!token) {
+      setStatus("error");
+      return;
+    }
+
+    const verifyToken = async () => {
+      try {
+        // Esta URL debe coincidir con tu endpoint de Java corregido
+        const res = await api.get(`/verificacion?token=${token}`);
+        
+        // Guardamos el JWT que ahora el backend sí devuelve
+        login(res.data.token);
+        
+        setStatus("success");
+        // Redirigimos al dashboard tras un breve delay para que vean el éxito
+        setTimeout(() => navigate("/dashboard"), 2500);
+      } catch (err) {
+        setStatus("error");
+      }
+    };
+
+    verifyToken();
+  }, [params, login, navigate]);
+
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-[#f3f0e9] p-4">
+      {/* Contenedor Neomórfico */}
+      <div className="w-full max-w-md p-10 rounded-[50px] bg-[#f3f0e9] shadow-[20px_20px_60px_#cfccc6,-20px_-20px_60px_#ffffff] text-center">
+        
+        <img src="/logo_conexa.png" alt="Conexa" className="h-12 mx-auto mb-10 opacity-80" />
+
+        {status === "verifying" && (
+          <div className="space-y-6">
+            <div className="relative flex justify-center">
+              <div className="w-16 h-16 rounded-full border-4 border-[#e66a26]/10 border-t-[#e66a26] animate-spin"></div>
+            </div>
+            <h2 className="text-2xl font-semibold text-[#6d5e4a]">Verificando identidad</h2>
+            <p className="text-[#9c8b76]">Estamos validando tu enlace de seguridad...</p>
+          </div>
+        )}
+
+        {status === "success" && (
+          <div className="space-y-6 animate-in zoom-in duration-500">
+            <div className="w-20 h-20 bg-emerald-100 rounded-full flex items-center justify-center mx-auto shadow-inner">
+              <svg className="w-10 h-10 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M5 13l4 4L19 7" />
+              </svg>
+            </div>
+            <h2 className="text-2xl font-bold text-[#4a6d55]">¡Acceso Concedido!</h2>
+            <p className="text-[#9c8b76]">Bienvenido de nuevo a Conexa. Redirigiendo...</p>
+          </div>
+        )}
+
+        {status === "error" && (
+          <div className="space-y-6">
+            <div className="w-20 h-20 bg-rose-100 rounded-full flex items-center justify-center mx-auto">
+              <svg className="w-10 h-10 text-rose-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </div>
+            <h2 className="text-2xl font-semibold text-rose-700">Enlace no válido</h2>
+            <p className="text-[#9c8b76]">El link ha expirado o ya fue utilizado anteriormente.</p>
+            <button 
+              onClick={() => navigate("/login")}
+              className="mt-4 px-6 py-2 rounded-full bg-[#e66a26] text-white font-medium hover:bg-[#d45a1f] transition-colors shadow-lg"
+            >
+              Volver al inicio
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+export default VerificationStatus;
+--- ARCHIVO: src/pages/MetricasExperiencia.jsx ---
+
+import React, { useState, useEffect } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
+import api from '../api/axios';
+import Swal from 'sweetalert2'; // Importamos SweetAlert2
+import { 
+  AreaChart, Area, XAxis, YAxis, CartesianGrid, 
+  Tooltip, ResponsiveContainer 
+} from 'recharts';
+
+const MetricasExperiencia = () => {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  // Configuración base para SweetAlert2 acorde a tu UI
+  const swalConfig = {
+    background: '#f3f0e9',
+    color: '#6d5e4a',
+    confirmButtonColor: '#6d5e4a',
+    borderRadius: '30px',
+  };
+
+  useEffect(() => {
+    const fetchStats = async () => {
+      try {
+        const response = await api.get(`/experiencias/${id}/stats`);
+        setData(response.data);
+      } catch (error) {
+        console.error("Error cargando métricas:", error);
+        Swal.fire({
+          ...swalConfig,
+          icon: 'error',
+          title: 'Error de Analytics',
+          text: 'No pudimos obtener las métricas en este momento.',
+          confirmButtonText: 'VOLVER'
+        }).then(() => navigate('/dashboard'));
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchStats();
+  }, [id, navigate]);
+
+  const formatXAxis = (tickItem) => {
+    if (!tickItem) return '';
+    const date = new Date(tickItem);
+    return date.toLocaleDateString('es-UY', { day: '2-digit', month: 'short' });
+  };
+
+  const handleShare = () => {
+    const url = `${window.location.origin}/experiencia/${id}`;
+    navigator.clipboard.writeText(url);
+    
+    Swal.fire({
+      ...swalConfig,
+      toast: true,
+      position: 'top-end',
+      icon: 'success',
+      title: 'Link copiado al portapapeles',
+      showConfirmButton: false,
+      timer: 2000,
+      timerProgressBar: true,
+    });
+  };
+
+  const totalCapacidad = (data?.cuposRestantes || 0) + (data?.totalReservas || 0);
+  const porcentajeOcupacion = totalCapacidad > 0 
+    ? Math.round((data.totalReservas / totalCapacidad) * 100) 
+    : 0;
+
+  if (loading) return (
+    <div className="min-h-screen bg-[#f3f0e9] flex items-center justify-center">
+      <div className="w-12 h-12 border-4 border-[#6d5e4a] border-t-transparent rounded-full animate-spin"></div>
+    </div>
+  );
+
+  return (
+    <div className="min-h-screen bg-[#f3f0e9] p-4 md:p-8 font-sans text-[#6d5e4a]">
+      <div className="max-w-6xl mx-auto">
+        
+        {/* HEADER */}
+        <header className="flex justify-between items-center mb-10">
+          <button 
+            onClick={() => navigate(-1)}
+            className="p-3 rounded-full bg-[#f3f0e9] shadow-[4px_4px_8px_#cfccc6,-4px_-4px_8px_#ffffff] hover:shadow-[inset_2px_2px_5px_#cfccc6] transition-all"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M15 19l-7-7 7-7" />
+            </svg>
+          </button>
+          <h1 className="text-xl font-black uppercase tracking-tighter italic opacity-40">Analytics Engine</h1>
+          <div className="w-12"></div>
+        </header>
+
+        {/* TITULO Y TERMÓMETRO */}
+        <div className="mb-10 flex flex-col md:flex-row justify-between items-start md:items-end gap-6">
+          <div className="w-full md:w-auto">
+            <h2 className="text-4xl font-black text-[#4a3f31] mb-2 leading-none tracking-tighter italic">
+                {data?.titulo || 'Sin Título'}
+            </h2>
+            <div className="flex flex-wrap gap-2 mt-4">
+              <span className="px-4 py-1.5 rounded-full bg-emerald-500 text-white text-[9px] font-black uppercase tracking-widest shadow-md">
+                ● Activa
+              </span>
+              <button 
+                onClick={handleShare}
+                className="px-4 py-1.5 rounded-full bg-white text-[#6d5e4a] text-[9px] font-black uppercase shadow-sm border border-white hover:bg-gray-100 transition-all active:scale-95"
+              >
+                🔗 Compartir Link
+              </button>
+            </div>
+          </div>
+
+          <div className="w-full md:w-80 p-6 rounded-[35px] bg-[#f3f0e9] shadow-[10px_10px_20px_#cfccc6,-10px_-10px_20px_#ffffff] border border-white/40">
+            <div className="flex justify-between text-[10px] font-black uppercase mb-3 opacity-70 tracking-tighter">
+              <span>Ocupación Global</span>
+              <span className={porcentajeOcupacion > 80 ? 'text-orange-600' : ''}>{porcentajeOcupacion}%</span>
+            </div>
+            <div className="w-full h-3 bg-[#cfccc6] rounded-full overflow-hidden shadow-inner">
+              <div 
+                className={`h-full transition-all duration-1000 ease-out ${porcentajeOcupacion > 80 ? 'bg-orange-500' : 'bg-[#6d5e4a]'}`} 
+                style={{ width: `${porcentajeOcupacion}%` }}
+              ></div>
+            </div>
+          </div>
+        </div>
+
+        {/* QUICK STATS */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-6 mb-12">
+          {[
+            { label: "Ventas Totales", val: data?.totalReservas || 0, icon: "🎟️" },
+            { label: "Ingresos Brutos", val: `$${data?.ingresosTotales?.toLocaleString('es-UY') || 0}`, icon: "💰" },
+            { label: "Cupos Disponibles", val: data?.cuposRestantes || 0, icon: "👥" },
+            { 
+                label: "Rating Promedio", 
+                val: (
+                  <div className="flex flex-col items-center">
+                    <span className="text-lg font-black text-[#4a3f31]">
+                      {data?.ratingPromedio > 0 ? data.ratingPromedio.toFixed(1) : "—"}
+                    </span>
+                    <div className="flex gap-0.5 mt-1">
+                      {[1, 2, 3, 4, 5].map((star) => (
+                        <span key={star} className={`text-[10px] ${star <= Math.round(data?.ratingPromedio || 0) ? 'text-orange-400' : 'text-gray-300'}`}>★</span>
+                      ))}
+                    </div>
+                  </div>
+                ), 
+                icon: "⭐" 
+            }
+          ].map((stat, i) => (
+            <div key={i} className="p-6 rounded-[35px] bg-[#f3f0e9] shadow-[8px_8px_16px_#cfccc6,-8px_-8px_16px_#ffffff] flex flex-col items-center min-h-[140px] justify-center text-center transition-transform hover:scale-105">
+              <span className="text-2xl mb-2">{stat.icon}</span>
+              <span className="text-[9px] font-black text-[#9c8b76] uppercase tracking-widest mb-2">{stat.label}</span>
+              <div className="flex items-center justify-center">
+                {typeof stat.val === 'string' || typeof stat.val === 'number' ? (
+                  <span className="text-xl font-black text-[#4a3f31] tracking-tighter">{stat.val}</span>
+                ) : (stat.val)}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* CUERPO PRINCIPAL */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-10">
+          
+          {/* GRÁFICO */}
+          <div className="lg:col-span-2 rounded-[45px] bg-[#f3f0e9] shadow-[12px_12px_24px_#cfccc6,-12px_-12px_24px_#ffffff] p-8 md:p-10 border border-white/20">
+            <div className="flex justify-between items-center mb-10">
+               <h3 className="text-lg font-black flex items-center gap-3 uppercase tracking-tighter">
+                 <span className="w-3 h-3 rounded-full bg-[#6d5e4a] shadow-sm"></span>
+                 Ingresos últimos 7 días
+               </h3>
+               <span className="text-[10px] font-black opacity-30 uppercase tracking-widest">Real-time Data</span>
+            </div>
+            
+            <div className="h-80 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={data?.graficoTendencia || []}>
+                  <defs>
+                    <linearGradient id="colorVentas" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#6d5e4a" stopOpacity={0.3}/>
+                      <stop offset="95%" stopColor="#6d5e4a" stopOpacity={0}/>
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="6 6" vertical={false} stroke="#cfccc6" strokeOpacity={0.5} />
+                  <XAxis 
+                    dataKey="name" 
+                    axisLine={false} 
+                    tickLine={false} 
+                    tickFormatter={formatXAxis}
+                    tick={{fontSize: 10, fontWeight: '900', fill: '#9c8b76'}} 
+                    dy={10}
+                  />
+                  <YAxis 
+                    tick={{fontSize: 10, fontWeight: '900', fill: '#9c8b76'}}
+                    axisLine={false}
+                    tickLine={false}
+                    tickFormatter={(value) => `$${value}`}
+                  />
+                  <Tooltip 
+                    cursor={{ stroke: '#6d5e4a', strokeWidth: 2, strokeDasharray: '4 4' }}
+                    labelFormatter={formatXAxis}
+                    contentStyle={{borderRadius: '25px', border: 'none', boxShadow: '15px 15px 30px #cfccc6', backgroundColor: '#f3f0e9', fontWeight: '900', color: '#6d5e4a', fontSize: '12px', padding: '15px'}} 
+                  />
+                  <Area 
+                    type="monotone" 
+                    dataKey="ventas" 
+                    stroke="#6d5e4a" 
+                    strokeWidth={6} 
+                    fillOpacity={1} 
+                    fill="url(#colorVentas)" 
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+
+          {/* LISTA DE RESERVAS */}
+          <div className="rounded-[45px] bg-[#f3f0e9] shadow-[inset_8px_8px_16px_#cfccc6,inset_-8px_-8px_16px_#ffffff] p-10 flex flex-col h-[550px]">
+            <div className="mb-8">
+                <h3 className="text-lg font-black flex items-center gap-3 italic">
+                    <span className="w-2.5 h-2.5 rounded-full bg-blue-500 animate-pulse shadow-[0_0_10px_rgba(59,130,246,0.5)]"></span>
+                    Actividad
+                </h3>
+                <p className="text-[10px] font-black opacity-40 mt-1 uppercase tracking-widest">Últimos movimientos</p>
+            </div>
+
+            <div className="space-y-5 overflow-y-auto pr-2 custom-scrollbar flex-grow">
+              {data?.reservasRecientes?.length > 0 ? data.reservasRecientes.map((reserva, idx) => (
+                <div key={idx} className="flex justify-between items-center p-5 rounded-3xl bg-[#f3f0e9] shadow-[4px_4px_8px_#cfccc6,-4px_-4px_8px_#ffffff] hover:scale-[1.03] transition-all border border-white/40">
+                  <div className="max-w-[75%]">
+                    <p className="font-black text-[#4a3f31] text-[11px] uppercase truncate tracking-tight">{reserva.clienteNombre}</p>
+                    <p className="text-[9px] font-bold text-[#9c8b76] uppercase mt-0.5">
+                        {new Date(reserva.fecha).toLocaleDateString('es-UY', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <span className="px-3 py-1.5 rounded-xl bg-[#6d5e4a] text-[10px] font-black text-white shadow-sm block">
+                        +{reserva.cantidad}
+                    </span>
+                  </div>
+                </div>
+              )) : (
+                <div className="flex flex-col items-center justify-center h-full opacity-20 italic py-20 text-center">
+                   <span className="text-5xl mb-4">🏜️</span>
+                   <p className="text-xs font-black uppercase tracking-widest">Sin actividad</p>
+                </div>
+              )}
+            </div>
+            
+            <button 
+              onClick={() => navigate(`/experiencia/editar/${id}`)}
+              className="mt-8 w-full py-5 rounded-[25px] bg-[#4a3f31] text-white font-black text-[10px] uppercase tracking-[0.2em] shadow-[8px_8px_16px_#cfccc6] hover:bg-[#2d261e] transition-all hover:scale-[1.02] active:scale-95"
+            >
+              ⚙️ Parámetros
+            </button>
+          </div>
+        </div>
+      </div>
+      
+      <style>{`
+        .custom-scrollbar::-webkit-scrollbar { width: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #cfccc6; border-radius: 10px; }
+      `}</style>
+    </div>
+  );
+};
+
+export default MetricasExperiencia;
+--- ARCHIVO: src/pages/Dashboard.jsx ---
+
+import React, { useState, useEffect } from 'react';
+import { useAuth } from '../auth/AuthContext';
+import { useNavigate } from 'react-router-dom';
+import api from '../api/axios'; 
+import Swal from 'sweetalert2'; // Asegúrate de tenerlo importado
+
+const Dashboard = () => {
+  const { logout } = useAuth(); 
+  const navigate = useNavigate();
+  
+  const [dashboardData, setDashboardData] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  // Configuración estética para los carteles de alerta
+  const swalConfig = {
+    background: '#f3f0e9',
+    color: '#6d5e4a',
+    confirmButtonColor: '#6d5e4a',
+    cancelButtonColor: '#cfccc6',
+    borderRadius: '30px',
+  };
+
+  const fetchDashboard = async () => {
+    try {
+      const response = await api.get('/dashboard/me');
+      setDashboardData(response.data);
+    } catch (error) {
+      console.error("Error cargando el dashboard:", error);
+      if (error.response?.status === 403) navigate('/login');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchDashboard();
+  }, [navigate]);
+
+  // FUNCIÓN DE CIERRE DE EMERGENCIA (NUEVA)
+  const handleMantenimiento = async (expId, titulo) => {
+    const { value: dias } = await Swal.fire({
+      title: '🛠️ Mantenimiento',
+      text: `¿Por cuántos días quieres cerrar "${titulo}"?`,
+      input: 'select',
+      inputOptions: {
+        '1': '24 Horas',
+        '3': '3 Días',
+        '7': '1 Semana',
+        '15': '15 Días',
+        '0': 'Reabrir Ahora' // Opción para cancelar el mantenimiento
+      },
+      inputPlaceholder: 'Selecciona duración',
+      showCancelButton: true,
+      confirmButtonText: 'Aplicar Cierre',
+      cancelButtonText: 'Cancelar',
+      ...swalConfig
+    });
+
+    if (dias !== undefined) {
+      try {
+        await api.post(`/api/v1/experiencias/${expId}/mantenimiento`, { dias: parseInt(dias) });
+        Swal.fire({
+          ...swalConfig,
+          icon: 'success',
+          title: dias === '0' ? 'Experiencia Reabierta' : 'Cierre Programado',
+          text: dias === '0' ? 'La experiencia vuelve a estar disponible.' : `Se ha pausado la venta por ${dias} días.`,
+          showConfirmButton: false,
+          timer: 2000
+        });
+        fetchDashboard(); // Recargar datos
+      } catch (error) {
+        Swal.fire({...swalConfig, icon: 'error', title: 'Error', text: 'No se pudo aplicar el cambio'});
+      }
+    }
+  };
+
+  const { establecimiento, experiencias, ventasMes, balanceMes, ventasTotales } = dashboardData || {};
+  const perfilIncompleto = !establecimiento?.logoBase64 || !establecimiento?.direccion || !establecimiento?.telefonoContacto || !establecimiento?.rut || establecimiento.mp == false;
+
+  const handleLogout = () => {
+    logout();
+    navigate('/login');
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-[#f3f0e9] flex items-center justify-center">
+        <div className="w-12 h-12 border-4 border-[#6d5e4a] border-t-transparent rounded-full animate-spin"></div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-[#f3f0e9] p-4 md:p-8 font-sans text-[#6d5e4a]">
+      
+      {/* HEADER (Igual al tuyo) */}
+      <header className="flex justify-between items-center mb-8 max-w-6xl mx-auto">
+        <div className="flex items-center gap-4">
+          <div className="p-2 rounded-xl bg-[#f3f0e9] shadow-[4px_4px_8px_#cfccc6,-4px_-4px_8px_#ffffff]">
+            <img src="/conexa_logo_reducido.png" alt="Logo" className="h-8 w-auto" />
+          </div>
+          <h1 className="text-xl font-bold tracking-tight opacity-80 hidden sm:block">Conexa Pass</h1>
+        </div>
+        <div className="flex items-center gap-4">
+          <button onClick={() => navigate('/configuracion')} className="p-3 rounded-full bg-[#f3f0e9] shadow-[4px_4px_8px_#cfccc6,-4px_-4px_8px_#ffffff] hover:shadow-[inset_2px_2px_5px_#cfccc6] transition-all">
+            <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 opacity-70" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+            </svg>
+          </button>
+          <button onClick={handleLogout} className="px-6 py-2 rounded-xl bg-[#f3f0e9] font-medium shadow-[5px_5px_10px_#cfccc6,-5px_-5px_10px_#ffffff] transition-all">Salir</button>
+        </div>
+      </header>
+
+      {/* BANNER ALERTA (Igual al tuyo) */}
+      {perfilIncompleto && (
+        <div className="max-w-6xl mx-auto mb-8 animate-pulse">
+          <div className="bg-amber-50 border-l-4 border-amber-400 p-4 rounded-r-2xl shadow-md flex justify-between items-center">
+            <div className="flex items-center">
+              <span className="text-2xl mr-3">⚠️</span>
+              <div>
+                <p className="font-bold text-amber-800">Tu perfil está incompleto</p>
+                <p className="text-sm text-amber-700">Completa todos los datos de tu establecimiento.</p>
+              </div>
+            </div>
+            <button onClick={() => navigate('/configuracion')} className="bg-amber-400 text-white px-4 py-2 rounded-lg font-bold text-xs">COMPLETAR</button>
+          </div>
+        </div>
+      )}
+
+      <main className="max-w-6xl mx-auto pb-20">
+        
+        {/* BIENVENIDA */}
+        <div className="flex flex-col md:flex-row items-center gap-8 mb-12">
+          <div className="w-40 h-40 rounded-full bg-[#f3f0e9] shadow-[12px_12px_24px_#cfccc6,-12px_-12px_24px_#ffffff] flex items-center justify-center overflow-hidden border-8 border-[#f3f0e9]">
+            {establecimiento?.logoBase64 ? (
+              <img src={`data:image/jpeg;base64,${establecimiento.logoBase64}`} alt="Logo" className="w-full h-full object-cover" />
+            ) : (
+              <span className="text-6xl font-black opacity-20">{establecimiento?.nombre?.charAt(0)}</span>
+            )}
+          </div>
+          <div className="text-center md:text-left">
+            <div className="inline-block px-4 py-1 rounded-full bg-white/50 text-[#9c8b76] text-[10px] font-black uppercase tracking-widest mb-2 shadow-sm">Establecimiento Socio</div>
+            <h2 className="text-5xl font-black text-[#4a3f31] leading-tight mb-2">{establecimiento?.nombre}</h2>
+            <p className="flex items-center justify-center md:justify-start gap-2 text-[#9c8b76] font-bold">
+              <span className="text-xl">📍</span> {establecimiento?.direccion || 'Ubicación no definida'}
+            </p>
+          </div>
+        </div>
+
+        {/* STATS */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mb-12">
+          {[
+            { label: "Ventas Mes", value: ventasMes || 0, icon: "🎟️" },
+            { label: "Balance Mes", value: `$${balanceMes?.toLocaleString() || '0'}`, icon: "💳" },
+            { label: "Total Histórico", value: ventasTotales || 0, icon: "📈" }
+          ].map((stat, i) => (
+            <div key={i} className="p-6 rounded-[35px] bg-[#f3f0e9] shadow-[10px_10px_20px_#cfccc6,-10px_-10px_20px_#ffffff] flex flex-col items-center">
+              <span className="text-2xl mb-2">{stat.icon}</span>
+              <span className="text-[10px] font-black text-[#9c8b76] uppercase tracking-widest">{stat.label}</span>
+              <span className="text-2xl font-black mt-1 text-[#4a3f31]">{stat.value}</span>
+            </div>
+          ))}
+        </div>
+
+        {/* CONTENEDOR DE EXPERIENCIAS */}
+        <div className="w-full rounded-[50px] bg-[#f3f0e9] shadow-[inset_8px_8px_16px_#cfccc6,inset_-8px_-8px_16px_#ffffff] p-6 md:p-10">
+          <div className="flex justify-between items-center mb-10 px-4">
+            <h3 className="text-2xl font-black text-[#4a3f31] flex items-center gap-3">
+              <span className="w-4 h-4 rounded-full bg-emerald-500 shadow-[0_0_12px_#10b981]"></span>
+              Mis Experiencias
+            </h3>
+            <button onClick={() => navigate('/nueva-experiencia')} className="px-6 py-3 rounded-2xl bg-[#6d5e4a] text-[#f3f0e9] font-black text-xs shadow-[6px_6px_12px_#cfccc6] hover:scale-105 transition-all uppercase">+ Nueva</button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
+            {experiencias?.map((exp) => (
+              <div key={exp.id} className="p-4 rounded-[40px] bg-[#f3f0e9] shadow-[10px_10px_20px_#cfccc6,-10px_-10px_20px_#ffffff] group transition-all hover:translate-y-[-5px]">
+                <div className="aspect-video w-full rounded-[30px] bg-gray-200 mb-4 overflow-hidden shadow-inner relative border-4 border-white/50">
+                  {exp.imagenBase64 ? (
+                    <img src={`data:image/jpeg;base64,${exp.imagenBase64}`} className="w-full h-full object-cover group-hover:scale-110 transition-all duration-700" alt={exp.titulo} />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center text-gray-400 italic text-xs bg-gray-100">Sin imagen</div>
+                  )}
+
+                  {/* --- NUEVO: Badge de Horarios --- */}
+                  {exp.horaApertura && (
+                    <div className="absolute top-3 right-3 z-10">
+                      <div className="bg-white/80 backdrop-blur-md px-3 py-1.5 rounded-2xl shadow-sm border border-white/50 flex items-center gap-1.5">
+                        <span className="text-[10px]">⏰</span>
+                        <span className="text-[10px] font-black text-[#6d5e4a] tracking-tighter">
+                          {exp.horaApertura} {exp.horaCierre ? `— ${exp.horaCierre}` : 'HS'}
+                        </span>
+                      </div>
+                    </div>
+                  )}
+                  
+                  {/* Badge de Mantenimiento (Visual) */}
+                  {exp.enMantenimiento && (
+                    <div className="absolute inset-0 bg-amber-900/40 backdrop-blur-sm flex items-center justify-center">
+                       <span className="bg-amber-400 text-amber-900 px-4 py-1 rounded-full font-black text-[10px] uppercase shadow-lg">🛠️ En Mantenimiento</span>
+                    </div>
+                  )}
+                </div>
+
+                <div className="px-2">
+                  <h4 className="font-black text-lg text-[#4a3f31] mb-1">{exp.titulo}</h4>
+                  <div className="flex justify-between items-center mb-4">
+                    <p className="text-md text-[#6d5e4a] font-black">${exp.precio?.toLocaleString()}</p>
+                    <span className={`text-[9px] px-3 py-1 rounded-full font-black tracking-tighter ${exp.activo && !exp.enMantenimiento ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>
+                      {exp.enMantenimiento ? '● MANTENIMIENTO' : (exp.activo ? '● ACTIVA' : '○ INACTIVA')}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3 mb-3">
+                    <button onClick={() => navigate(`/experiencia/editar/${exp.id}`)} className="py-2.5 rounded-2xl bg-[#f3f0e9] shadow-[4px_4px_8px_#cfccc6,-4px_-4px_8px_#ffffff] text-[9px] font-black uppercase">Editar</button>
+                    <button onClick={() => navigate(`/experiencia/stats/${exp.id}`)} className="py-2.5 rounded-2xl bg-[#6d5e4a] text-white text-[9px] font-black uppercase">Métricas</button>
+                  </div>
+
+                  {/* ACCIONES DE DISPONIBILIDAD */}
+                  <div className="flex flex-col gap-2">
+                    <button 
+                      onClick={() => navigate(`/experiencia/calendario/${exp.id}`)}
+                      className="w-full py-3 rounded-2xl bg-[#f3f0e9] shadow-[4px_4px_8px_#cfccc6,-4px_-4px_8px_#ffffff] text-[10px] font-black hover:shadow-inner transition-all uppercase flex items-center justify-center gap-2"
+                    > 
+                      📅 Calendario
+                    </button>
+                    
+                    {/* Botón de Mantenimiento de Emergencia */}
+                    <button 
+                      onClick={() => handleMantenimiento(exp.id, exp.titulo)}
+                      className={`w-full py-3 rounded-2xl text-[10px] font-black transition-all uppercase flex items-center justify-center gap-2
+                        ${exp.enMantenimiento 
+                          ? 'bg-amber-400 text-amber-900 shadow-inner' 
+                          : 'bg-[#f3f0e9] text-amber-600 shadow-[4px_4px_8px_#cfccc6,-4px_-4px_8px_#ffffff] hover:text-amber-700'}`}
+                    > 
+                      🛠️ {exp.enMantenimiento ? 'Finalizar Mantenimiento' : 'Cierre de Emergencia'}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))}
+             {/* CARD VACÍA / ADD NEW */}
+            <div 
+              onClick={() => navigate('/nueva-experiencia')}
+              className="rounded-[40px] border-4 border-dashed border-[#cfccc6] flex flex-col items-center justify-center p-8 opacity-40 hover:opacity-80 cursor-pointer transition-all hover:bg-white/20"
+            >
+              <span className="text-5xl mb-2">➕</span>
+              <p className="font-black text-xs uppercase tracking-widest">Nueva Experiencia</p>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  );
+};
+
+export default Dashboard;
+--- ARCHIVO: src/pages/ExperienciaCalendario.jsx ---
+
+import React, { useState, useEffect } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
+import api from '../api/axios';
+import { format, addDays, isBefore, parseISO, setHours, setMinutes, startOfDay } from 'date-fns';
+import { es } from 'date-fns/locale';
+import Swal from 'sweetalert2';
+
+const ExperienciaCalendario = () => {
+  const { id } = useParams();
+  const navigate = useNavigate();
+
+  const [fechasExistentes, setFechasExistentes] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+
+  // Estados de Formulario
+  const [modo, setModo] = useState("unico"); 
+  const [nuevoCupo, setNuevoCupo] = useState(100);
+  const [cupoIlimitado, setCupoIlimitado] = useState(false);
+  const [nuevaFechaUnica, setNuevaFechaUnica] = useState(""); 
+  const [horaRecurrente, setHoraRecurrente] = useState("10:00");
+  const [fechaInicioCiclo, setFechaInicioCiclo] = useState("");
+  const [fechaFinCiclo, setFechaFinCiclo] = useState("");
+  const [diasSemana, setDiasSemana] = useState([1, 2, 3, 4, 5]); 
+  const [aperturaAbierta, setAperturaAbierta] = useState("09:00");
+  const [cierreAbierta, setCierreAbierta] = useState("18:00");
+
+  // NUEVOS ESTADOS PARA BLOQUEO (Punto Acuamania)
+  const [bloquearRango, setBloquearRango] = useState(false);
+  const [inicioBloqueo, setInicioBloqueo] = useState("");
+  const [finBloqueo, setFinBloqueo] = useState("");
+
+  const swalConfig = {
+    background: '#f3f0e9', color: '#6d5e4a', confirmButtonColor: '#6d5e4a', borderRadius: '30px',
+  };
+
+  const fetchFechas = async () => {
+    try {
+      const response = await api.get(`/api/v1/experiencias/fechas/${id}/fechas`);
+      setFechasExistentes(response.data);
+    } catch (error) { console.error("Error:", error); } 
+    finally { setLoading(false); }
+  };
+
+  useEffect(() => { fetchFechas(); }, [id]);
+
+  const handleToggleDia = (index) => {
+    setDiasSemana(prev => prev.includes(index) ? prev.filter(d => d !== index) : [...prev, index]);
+  };
+
+  const handleAgregarFechas = async (e) => {
+    e.preventDefault();
+    if (submitting) return;
+
+    let payload = {
+      cupo: cupoIlimitado ? 999999 : parseInt(nuevoCupo),
+      fechas: []
+    };
+
+    try {
+      if (modo === "indefinido") {
+        const hoy = format(new Date(), "yyyy-MM-dd");
+        payload.fechas = [`${hoy}T00:00:00`];
+        payload.horaApertura = aperturaAbierta;
+        payload.horaCierre = cierreAbierta;
+        // Si hay bloqueo, lo enviamos al backend para que lo registre como metadato o fechas inactivas
+        if (bloquearRango && inicioBloqueo && finBloqueo) {
+          payload.inicioInactividad = inicioBloqueo;
+          payload.finInactividad = finBloqueo;
+        }
+      }
+      else if (modo === "unico") {
+        if (!nuevaFechaUnica) return Swal.fire({...swalConfig, icon: 'warning', text: 'Selecciona fecha'});
+        payload.fechas = [nuevaFechaUnica];
+      } 
+      else if (modo === "recurrente") {
+        if (!horaRecurrente || !fechaInicioCiclo || !fechaFinCiclo) return Swal.fire({...swalConfig, icon: 'warning', text: 'Completa el rango'});
+        
+        const [hrs, mins] = horaRecurrente.split(':');
+        let tempDate = startOfDay(parseISO(fechaInicioCiclo));
+        const limitDate = startOfDay(parseISO(fechaFinCiclo));
+        
+        while (isBefore(tempDate, addDays(limitDate, 1))) {
+          if (diasSemana.includes(tempDate.getDay())) {
+            const fechaConHora = setHours(setMinutes(tempDate, parseInt(mins)), parseInt(hrs));
+            payload.fechas.push(format(fechaConHora, "yyyy-MM-dd'T'HH:mm:ss"));
+          }
+          tempDate = addDays(tempDate, 1);
+        }
+      }
+
+      setSubmitting(true);
+      await api.post(`/api/v1/experiencias/fechas/${id}/fechas-lote`, payload);
+      Swal.fire({ ...swalConfig, icon: 'success', title: '¡Calendario Actualizado!', timer: 2000, showConfirmButton: false });
+      fetchFechas();
+    } catch (error) {
+      Swal.fire({ ...swalConfig, icon: 'error', title: 'Error', text: error.response?.data || "Error técnico" });
+    } finally { setSubmitting(false); }
+  };
+
+  const handleToggleEstado = async (fechaId) => {
+    try {
+      await api.post(`/api/v1/experiencias/fechas/${fechaId}/toggle`); 
+      fetchFechas();
+    } catch (error) { console.error(error); }
+  };
+
+  if (loading) return (
+    <div className="min-h-screen bg-[#f3f0e9] flex items-center justify-center">
+        <div className="w-12 h-12 border-4 border-[#6d5e4a] border-t-transparent rounded-full animate-spin"></div>
+    </div>
+  );
+
+  return (
+    <div className="min-h-screen bg-[#f3f0e9] p-4 md:p-8 text-[#6d5e4a]">
+      <div className="max-w-4xl mx-auto">
+        <button onClick={() => navigate("/dashboard")} className="mb-8 flex items-center gap-2 font-black text-[10px] uppercase opacity-40 hover:opacity-100 transition-all">
+            ← Dashboard
+        </button>
+
+        <div className="p-10 rounded-[45px] bg-[#f3f0e9] shadow-[12px_12px_24px_#cfccc6,-12px_-12px_24px_#ffffff] mb-12 border border-white/20">
+          <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6 mb-10">
+            <div>
+                <h2 className="text-3xl font-black italic tracking-tighter">Calendario</h2>
+                <p className="text-[10px] font-black uppercase opacity-40 tracking-widest mt-1">Configura disponibilidad</p>
+            </div>
+            <div className="flex bg-[#e5e2db] p-1.5 rounded-2xl shadow-inner">
+              {['unico', 'recurrente', 'indefinido'].map((m) => (
+                <button key={m} onClick={() => setModo(m)} className={`px-5 py-2.5 rounded-xl text-[9px] font-black transition-all uppercase ${modo === m ? 'bg-[#6d5e4a] text-white shadow-lg' : 'text-[#6d5e4a] opacity-60'}`}>
+                  {m === 'unico' ? 'Puntual' : m === 'recurrente' ? 'Bloque' : 'Entrada Libre'}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <form onSubmit={handleAgregarFechas} className="space-y-8">
+            
+            {modo === 'indefinido' && (
+              <div className="space-y-6 animate-in zoom-in duration-300">
+                <div className="p-8 rounded-[35px] bg-[#f3f0e9] shadow-[inset_6px_6px_12px_#cfccc6,inset_-6px_-6px_12px_#ffffff] border-2 border-dashed border-[#6d5e4a]/10">
+                    <p className="text-[11px] font-black text-[#6d5e4a] mb-2 uppercase tracking-widest flex items-center gap-2">
+                        <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                        Modo Ticket Abierto (Acuamania)
+                    </p>
+                    <div className="grid grid-cols-2 gap-6 mt-4">
+                        <div className="flex flex-col gap-2">
+                            <label className="text-[9px] font-black uppercase ml-4 opacity-40">Apertura</label>
+                            <input type="time" value={aperturaAbierta} onChange={(e) => setAperturaAbierta(e.target.value)} className="p-4 rounded-2xl bg-white/50 border-none font-black text-sm text-[#6d5e4a]" />
+                        </div>
+                        <div className="flex flex-col gap-2">
+                            <label className="text-[9px] font-black uppercase ml-4 opacity-40">Cierre</label>
+                            <input type="time" value={cierreAbierta} onChange={(e) => setCierreAbierta(e.target.value)} className="p-4 rounded-2xl bg-white/50 border-none font-black text-sm text-[#6d5e4a]" />
+                        </div>
+                    </div>
+                </div>
+
+                {/* SECCIÓN DE BLOQUEO POR TEMPORADA */}
+                <div className="p-8 rounded-[35px] bg-[#f8f6f2] border border-[#6d5e4a]/5 shadow-sm">
+                   <div className="flex justify-between items-center mb-4">
+                      <div>
+                        <p className="text-[11px] font-black uppercase tracking-widest text-[#6d5e4a]">Bloqueo por Temporada</p>
+                        <p className="text-[9px] font-bold opacity-50 uppercase">Ej: Cierre por invierno o mantenimiento</p>
+                      </div>
+                      <button type="button" onClick={() => setBloquearRango(!bloquearRango)} className={`w-12 h-6 rounded-full transition-all relative ${bloquearRango ? 'bg-red-400' : 'bg-[#cfccc6]'}`}>
+                          <div className={`absolute top-1 w-4 h-4 bg-white rounded-full transition-all ${bloquearRango ? 'left-7' : 'left-1'}`} />
+                      </button>
+                   </div>
+                   
+                   {bloquearRango && (
+                     <div className="grid grid-cols-2 gap-4 animate-in fade-in slide-in-from-top-2">
+                        <div className="flex flex-col gap-1">
+                          <label className="text-[8px] font-black uppercase ml-2 opacity-40">Desde</label>
+                          <input type="date" value={inicioBloqueo} onChange={(e) => setInicioBloqueo(e.target.value)} className="p-3 rounded-xl bg-white border-none text-xs font-black text-red-800" />
+                        </div>
+                        <div className="flex flex-col gap-1">
+                          <label className="text-[8px] font-black uppercase ml-2 opacity-40">Hasta</label>
+                          <input type="date" value={finBloqueo} onChange={(e) => setFinBloqueo(e.target.value)} className="p-3 rounded-xl bg-white border-none text-xs font-black text-red-800" />
+                        </div>
+                     </div>
+                   )}
+                </div>
+              </div>
+            )}
+
+            {modo === 'unico' && (
+              <div className="flex flex-col gap-3">
+                <label className="text-[10px] font-black uppercase ml-4 opacity-40 tracking-widest">Fecha y Hora Específica</label>
+                <input type="datetime-local" value={nuevaFechaUnica} onChange={(e) => setNuevaFechaUnica(e.target.value)} className="p-5 rounded-2xl bg-[#f3f0e9] shadow-[inset_4px_4px_8px_#cfccc6] border-none font-black text-sm text-[#6d5e4a]" />
+              </div>
+            )}
+
+            {modo === 'recurrente' && (
+              <div className="space-y-8 animate-in slide-in-from-top duration-300">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                  <div className="flex flex-col gap-2">
+                    <label className="text-[9px] font-black uppercase ml-4 opacity-40">Hora Turno</label>
+                    <input type="time" value={horaRecurrente} onChange={(e) => setHoraRecurrente(e.target.value)} className="p-5 rounded-2xl bg-[#f3f0e9] shadow-[inset_4px_4px_8px_#cfccc6] border-none font-black text-sm text-[#6d5e4a]" />
+                  </div>
+                  <div className="flex flex-col gap-2">
+                    <label className="text-[9px] font-black uppercase ml-4 opacity-40">Desde</label>
+                    <input type="date" value={fechaInicioCiclo} onChange={(e) => setFechaInicioCiclo(e.target.value)} className="p-5 rounded-2xl bg-[#f3f0e9] shadow-[inset_4px_4px_8px_#cfccc6] border-none font-black text-sm text-[#6d5e4a]" />
+                  </div>
+                  <div className="flex flex-col gap-2">
+                    <label className="text-[9px] font-black uppercase ml-4 opacity-40">Hasta</label>
+                    <input type="date" value={fechaFinCiclo} onChange={(e) => setFechaFinCiclo(e.target.value)} className="p-5 rounded-2xl bg-[#f3f0e9] shadow-[inset_4px_4px_8px_#cfccc6] border-none font-black text-sm text-[#6d5e4a]" />
+                  </div>
+                </div>
+
+                <div className="flex flex-col gap-5">
+                  <label className="text-[10px] font-black uppercase ml-4 tracking-widest opacity-40 text-center">Días de la semana:</label>
+                  <div className="flex justify-center gap-4 flex-wrap">
+                    {['D', 'L', 'M', 'X', 'J', 'V', 'S'].map((dia, index) => (
+                      <button key={index} type="button" onClick={() => handleToggleDia(index)} className={`w-12 h-12 rounded-2xl font-black text-[12px] transition-all flex items-center justify-center ${diasSemana.includes(index) ? 'bg-[#6d5e4a] text-white shadow-lg scale-110' : 'bg-[#f3f0e9] shadow-[4px_4px_8px_#cfccc6] opacity-40 hover:opacity-100'}`}>{dia}</button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+            
+            <div className="p-8 rounded-[35px] bg-[#f3f0e9] shadow-[inset_4px_4px_8px_#cfccc6,inset_-4px_-4px_8px_#ffffff]">
+              <div className="flex justify-between items-center mb-6">
+                <label className="text-[10px] font-black uppercase ml-4 tracking-widest opacity-40">Cupo Máximo</label>
+                <button type="button" onClick={() => setCupoIlimitado(!cupoIlimitado)} className={`w-14 h-7 rounded-full transition-all relative shadow-inner ${cupoIlimitado ? 'bg-emerald-500' : 'bg-[#cfccc6]'}`}>
+                    <div className={`absolute top-1.5 w-4 h-4 bg-white rounded-full transition-all shadow-md ${cupoIlimitado ? 'left-8' : 'left-1.5'}`} />
+                </button>
+              </div>
+              {!cupoIlimitado && <input type="number" value={nuevoCupo} onChange={(e) => setNuevoCupo(e.target.value)} className="w-full p-5 rounded-2xl bg-[#f3f0e9] shadow-[4px_4px_8px_#cfccc6] border-none outline-none font-black text-lg text-center text-[#6d5e4a]" />}
+            </div>
+
+            <button type="submit" disabled={submitting} className="w-full py-6 rounded-[30px] bg-[#6d5e4a] text-white font-black uppercase text-xs tracking-[0.2em] shadow-[10px_10px_20px_#cfccc6] hover:scale-[1.01] transition-all disabled:opacity-30">
+              {submitting ? "PROCESANDO..." : "ACTUALIZAR CALENDARIO"}
+            </button>
+          </form>
+        </div>
+
+        {/* LISTADO DE TURNOS ACTUALES */}
+        <div className="w-full rounded-[45px] bg-[#f3f0e9] shadow-[inset_8px_8px_16px_#cfccc6,inset_-8px_-8px_16px_#ffffff] p-10">
+          <h3 className="text-[11px] font-black uppercase tracking-[0.3em] mb-10 opacity-30 text-center">Turnos Generados</h3>
+          <div className="space-y-5 max-h-[600px] overflow-y-auto pr-4 custom-scrollbar">
+            {fechasExistentes.map((f) => {
+              const esTicketAbierto = f.horaApertura && f.horaCierre && f.horaApertura !== f.horaCierre;
+              const cupoDisponible = f.capacidad - (f.vendidos || 0);
+              let colorCupo = cupoDisponible === 0 ? "text-red-500" : (cupoDisponible < 10 ? "text-orange-500" : "text-emerald-600");
+
+              return (
+                <div key={f.id} className="flex items-center justify-between p-6 rounded-[35px] bg-[#f3f0e9] shadow-[6px_6px_12px_#cfccc6,-6px_-6px_12px_#ffffff] border border-white/40">
+                  <div className="flex items-center gap-6">
+                    <div className="w-16 h-16 rounded-[22px] bg-[#6d5e4a] text-white flex flex-col items-center justify-center shadow-lg">
+                      <span className="text-[9px] font-black uppercase tracking-tighter">{format(new Date(f.fecha), "MMM", {locale: es})}</span>
+                      <span className="text-2xl font-black">{format(new Date(f.fecha), "dd")}</span>
+                    </div>
+
+                    <div>
+                      <p className="text-sm font-black text-[#4a3f31] uppercase tracking-tighter">
+                        {esTicketAbierto ? "🎫 TICKET ABIERTO" : "🕒 TURNO PUNTUAL"}
+                      </p>
+                      <div className="text-[10px] font-bold opacity-60 uppercase mt-0.5">
+                        <span>
+                          Hora de Apertura: <span className="font-black text-[#4a3f31]">
+                            {f.horaApertura ? f.horaApertura.substring(0,5) : format(new Date(f.fecha), "HH:mm")} HS
+                          </span> 
+                          {esTicketAbierto && ` a ${f.horaCierre?.substring(0,5)} HS`}
+                          {" — "} Disponibles: {
+                            f.capacidad >= 999999 ? <span className="font-black text-emerald-600">ILIMITADOS</span> : <span className={`font-black ${colorCupo}`}>{cupoDisponible}</span>
+                          }
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <button onClick={() => handleToggleEstado(f.id)} className={`px-6 py-2.5 rounded-2xl text-[10px] font-black shadow-md transition-all active:scale-90 ${f.activo ? 'bg-white text-emerald-600' : 'bg-red-50 text-red-600'}`}>
+                    {f.activo ? "PAUSAR" : "ACTIVAR"}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+      <style>{`.custom-scrollbar::-webkit-scrollbar { width: 4px; } .custom-scrollbar::-webkit-scrollbar-thumb { background: #cfccc6; border-radius: 10px; }`}</style>
+    </div>
+  );
+};
+
+export default ExperienciaCalendario;
+--- ARCHIVO: src/pages/LoginEstablecimiento.jsx ---
+
+import React, { useState } from 'react';
+import { useAuth } from '../auth/AuthContext';
+import api from '../api/axios';
+import { useNavigate } from 'react-router-dom';
+
+const LoginEstablecimiento = () => {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+  
+  const { login } = useAuth();
+  const navigate = useNavigate();
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    setError('');
+
+   try {
+      const response = await api.post('/auth/login', { email, password });
+      
+      // 1. Extraemos TODO lo que envía el backend
+      const { token, establecimientoId, establecimientoActivo } = response.data;
+      
+      // 2. Ejecutamos el login (guardar token)
+      const rol = login(token, establecimientoId, establecimientoActivo);
+
+      // 3. LÓGICA DE REDIRECCIÓN BASADA EN ESTADO REAL
+      if (rol === 'ADMIN') {
+        navigate('/admin-dashboard');
+        return;
+      }
+
+      if (rol === 'ESTABLECIMIENTO') {
+        // Importante: Chequeamos que el ID exista
+        if (!establecimientoId) {
+          console.log("Socio sin establecimiento, redirigiendo a completar perfil...");
+          navigate('/completar-perfil-socio');
+        } 
+        // Chequeamos si está aprobado por el admin de Conexa
+        else if (establecimientoActivo === false) {
+          console.log("Establecimiento pendiente de aprobación...");
+          navigate('/espera-aprobacion');
+        } 
+        // Si tiene ID y está activo, Dashboard
+        else {
+          navigate('/dashboard');
+        }
+      }
+    } catch (err) {
+      const serverResponse = err.response;
+      if (serverResponse) {
+        if (serverResponse.status === 403 && serverResponse.data.status === "PENDING_VERIFICATION") {
+          setError('Tu cuenta aún no está activa. Revisa tu email para verificarla.');
+        } else if (serverResponse.status === 401) {
+          setError('Email o contraseña incorrectos.');
+        } else {
+          setError(serverResponse.data.message || 'Error en el servidor.');
+        }
+      } else {
+        setError('No se pudo conectar con el servidor.');
+      }
+    } finally {
+      setLoading(false);
+    }
+
+    };
+
+  return (
+    <div className="min-h-screen bg-[#f3f0e9] flex items-center justify-center p-4 font-sans">
+      
+      {/* Tarjeta Principal - Eliminamos altura fija y ajustamos padding */}
+      <div className="w-full max-w-md p-8 sm:p-10 rounded-[40px] bg-[#f3f0e9] shadow-[20px_20px_60px_#cfccc6,-20px_-20px_60px_#ffffff] relative flex flex-col">
+        
+        <div className="absolute top-0 left-0 w-full h-1.5 bg-[#e66a26]/20"></div>
+
+        {/* Header - Reducimos el margen inferior */}
+        <div className="text-center mb-6">
+          <div className="inline-block p-3 rounded-2xl bg-[#f3f0e9] shadow-[4px_4px_10px_#cfccc6,-4px_-4px_10px_#ffffff] mb-4">
+            <img src="/conexa_logo_reducido.png" alt="Conexa Logo" className="h-10 w-auto" />
+          </div>
+          <h2 className="text-xl font-black text-[#6d5e4a] tracking-tight uppercase">Panel Business</h2>
+          <p className="text-[#9c8b76] text-[10px] mt-1 font-medium italic uppercase tracking-wider">Exclusivo Establecimientos</p>
+        </div>
+
+        {/* Formulario - Ajustamos el gap entre campos */}
+        <form onSubmit={handleSubmit} className="space-y-5">
+          
+          <div className="flex flex-col space-y-1.5">
+            <label className="text-[9px] font-bold text-[#e66a26] ml-4 uppercase tracking-widest">
+              Email
+            </label>
+            <input 
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="socio@conexa.com"
+              className="w-full px-5 py-3.5 rounded-xl bg-[#f3f0e9] shadow-[inset_4px_4px_8px_#cfccc6,inset_-4px_-4px_8px_#ffffff] outline-none text-sm text-gray-700 focus:ring-1 focus:ring-[#e66a26]/30 transition-all border-none"
+              required
+            />
+          </div>
+
+          <div className="flex flex-col space-y-1.5">
+            <label className="text-[9px] font-bold text-[#e66a26] ml-4 uppercase tracking-widest">
+              Contraseña
+            </label>
+            <input 
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="••••••••"
+              className="w-full px-5 py-3.5 rounded-xl bg-[#f3f0e9] shadow-[inset_4px_4px_8px_#cfccc6,inset_-4px_-4px_8px_#ffffff] outline-none text-sm text-gray-700 focus:ring-1 focus:ring-[#e66a26]/30 transition-all border-none"
+              required
+            />
+          </div>
+
+          {error && (
+            <div className="px-3 py-2 rounded-lg bg-red-50 text-red-500 text-[10px] font-bold text-center border border-red-100">
+              {error}
+            </div>
+          )}
+
+          <button 
+            type="submit"
+            disabled={loading}
+            className="w-full py-4 rounded-xl bg-[#e66a26] text-white font-black text-xs shadow-[5px_5px_15px_#cfccc6] hover:bg-[#d55a15] active:scale-[0.98] transition-all disabled:opacity-50 uppercase tracking-widest"
+          >
+            {loading ? 'Entrando...' : 'Entrar'}
+          </button>
+        </form>
+
+        {/* Footer de la tarjeta - Reducimos márgenes para evitar el colapso */}
+        <div className="mt-8 pt-6 border-t border-[#6d5e4a]/5 flex flex-col space-y-4">
+          <div className="text-center">
+            <p className="text-[10px] text-[#9c8b76] mb-2">¿Nuevo establecimiento?</p>
+            <button 
+              onClick={() => navigate('/registro-establecimiento')}
+              className="w-full py-2.5 rounded-lg text-[#e66a26] font-bold text-[10px] uppercase tracking-widest bg-[#f3f0e9] shadow-[3px_3px_6px_#cfccc6,-3px_-3px_6px_#ffffff] hover:shadow-[inset_2px_2px_5px_#cfccc6] transition-all"
+            >
+              Registrarse
+            </button>
+          </div>
+
+          <button 
+            onClick={() => navigate('/login')}
+            className="text-[9px] text-[#9c8b76] font-bold uppercase tracking-widest hover:text-[#e66a26] transition-colors"
+          >
+            ← Volver al inicio
+          </button>
+        </div>
+      </div>
+
+      <p className="absolute bottom-4 text-[9px] text-[#9c8b76] font-bold uppercase tracking-[0.3em] opacity-50">
+        Conexa Business 2026
+      </p>
+    </div>
+  );
+};
+
+export default LoginEstablecimiento;
+--- ARCHIVO: src/pages/ExperienciaDetallePublica.jsx ---
+
+import React, { useState, useEffect } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
+import api from '../api/axios';
+import { format, parseISO, isValid } from 'date-fns';
+import { es } from 'date-fns/locale';
+
+const ExperienciaDetallePublica = () => {
+  const { id } = useParams();
+  const navigate = useNavigate();
+
+  // Estados
+  const [experiencia, setExperiencia] = useState(null);
+  const [turnos, setTurnos] = useState([]);
+  const [cargando, setCargando] = useState(true);
+  const [diaSeleccionado, setDiaSeleccionado] = useState(null);
+  const [turnoElegido, setTurnoElegido] = useState(null);
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    
+    const fetchDatos = async () => {
+      // 🚩 Validación de seguridad para el ID
+      if (!id || id === 'undefined') {
+        console.error("ID no válido en la URL");
+        setCargando(false);
+        return;
+      }
+
+      try {
+        console.log("🚀 Consultando API para ID:", id);
+
+        // Llamadas en paralelo
+        const [expRes, turnosRes] = await Promise.all([
+          api.get(`/experiencias/${id}`),
+          api.get(`/api/v1/experiencias/fechas/public/${id}/fechas`)
+        ]);
+        
+        console.log("✅ Datos de Experiencia:", expRes.data);
+        console.log("✅ Datos de Turnos:", turnosRes.data);
+
+        setExperiencia(expRes.data);
+        
+        // Guardamos turnos (filtramos los activos si es necesario luego)
+        const fechasApi = Array.isArray(turnosRes.data) ? turnosRes.data : [];
+        setTurnos(fechasApi); 
+
+      } catch (e) {
+        console.error("❌ Error en la carga de datos:", e.response?.status, e.response?.data);
+      } finally {
+        setCargando(false);
+      }
+    };
+
+    fetchDatos();
+  }, [id]);
+
+  const diasUnicos = [...new Set(turnos.map(t => {
+    const fechaLimpia = t.fecha.includes('T') ? t.fecha.split('T')[0] : t.fecha.split(' ')[0];
+    return fechaLimpia;
+  }))].sort();
+
+  if (cargando) return (
+    <div className="flex flex-col items-center justify-center min-h-[400px]">
+      <div className="w-12 h-12 border-4 border-[#e66a26] border-t-transparent rounded-full animate-spin"></div>
+      <p className="mt-4 font-black text-[#6d5e4a] text-[10px] tracking-widest uppercase opacity-50">Cargando experiencia...</p>
+    </div>
+  );
+
+  if (!experiencia) return (
+    <div className="p-20 text-center flex flex-col items-center gap-4">
+      <span className="text-6xl italic opacity-20">✕</span>
+      <h2 className="font-black text-[#6d5e4a] uppercase tracking-tighter text-2xl">Experiencia no encontrada</h2>
+      <p className="text-xs opacity-50 font-bold max-w-xs">El ID de la experiencia no existe o hubo un error en la conexión con el servidor.</p>
+      <button onClick={() => navigate('/home')} className="mt-4 px-8 py-3 rounded-2xl bg-[#6d5e4a] text-white font-black text-[10px] uppercase tracking-widest">Volver al inicio</button>
+    </div>
+  );
+
+  return (
+    <div className="w-full flex flex-col gap-8 animate-in fade-in zoom-in-95 duration-700">
+      
+      {/* 1. HEADER / BANNER */}
+      <div className="w-full h-96 relative rounded-[3rem] overflow-hidden shadow-[20px_20px_60px_#cfccc6,-20px_-20px_60px_#ffffff] border border-white/20">
+        <img 
+          src={experiencia?.imagenBase64?.startsWith('data:') ? experiencia.imagenBase64 : `data:image/jpeg;base64,${experiencia?.imagenBase64}`}
+          className="w-full h-full object-cover"
+          alt={experiencia?.titulo}
+          onError={(e) => { e.target.src = 'https://via.placeholder.com/1200x800?text=Conexa+Experiencia'; }}
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
+        
+        <div className="absolute bottom-10 left-10 text-white">
+            <div className="flex items-center gap-3 mb-4">
+                <span className="px-4 py-1.5 rounded-full bg-[#e66a26] text-[10px] font-black uppercase tracking-[0.2em] shadow-lg">
+                    {experiencia?.categoria || 'Aventura'}
+                </span>
+                <span className="px-4 py-1.5 rounded-full bg-white/20 backdrop-blur-md text-[10px] font-black uppercase tracking-[0.2em] border border-white/20">
+                    ID: {id?.substring(0,5)}...
+                </span>
+            </div>
+            <h1 className="text-5xl md:text-6xl font-black italic mt-2 tracking-tighter uppercase leading-none drop-shadow-2xl">
+                {experiencia?.titulo}
+            </h1>
+        </div>
+      </div>
+
+      {/* 2. GRID DE DETALLES Y RESERVA */}
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-10 items-start">
+        
+        {/* COLUMNA INFO */}
+        <div className="xl:col-span-2 p-10 rounded-[3rem] bg-[#f3f0e9] shadow-[15px_15px_30px_#cfccc6,-15px_-15px_30px_#ffffff] border border-white/40">
+          <h2 className="text-[11px] font-black text-[#e66a26] uppercase tracking-[0.4em] mb-6">Sobre la actividad</h2>
+          <div className="prose prose-stone max-w-none">
+            <p className="text-xl text-[#4a3f31] leading-relaxed font-medium whitespace-pre-line opacity-80">
+                {experiencia?.descripcion}
+            </p>
+          </div>
+        </div>
+
+        {/* COLUMNA RESERVA */}
+        <div className="xl:col-span-1 space-y-6 sticky top-8">
+          <div className="p-8 rounded-[3rem] bg-[#f3f0e9] shadow-[15px_15px_30px_#cfccc6,-15px_-15px_30px_#ffffff] border border-white/60">
+            <h3 className="text-2xl font-black mb-8 italic text-[#4a3f31] tracking-tighter">Seleccionar Fecha</h3>
+            
+            {/* Carrusel de Días */}
+            <div className="flex gap-4 overflow-x-auto pb-6 mb-8 custom-scrollbar">
+              {diasUnicos.length > 0 ? diasUnicos.map(dia => {
+                const dateObj = parseISO(dia + "T12:00:00"); 
+                const isSelected = diaSeleccionado === dia;
+                return (
+                  <button 
+                    key={dia}
+                    onClick={() => {setDiaSeleccionado(dia); setTurnoElegido(null);}}
+                    className={`flex-shrink-0 w-16 h-20 rounded-2xl flex flex-col items-center justify-center transition-all duration-300 ${
+                        isSelected 
+                        ? 'bg-[#6d5e4a] text-white shadow-xl scale-110' 
+                        : 'bg-[#f3f0e9] shadow-[6px_6px_12px_#cfccc6,-6px_-6px_12px_#ffffff] text-gray-400 hover:text-[#6d5e4a]'
+                    }`}
+                  >
+                    <span className="text-[9px] font-black uppercase tracking-tighter">{format(dateObj, 'MMM', {locale: es})}</span>
+                    <span className="text-2xl font-black">{format(dateObj, 'dd')}</span>
+                  </button>
+                )
+              }) : (
+                <div className="text-center w-full py-8 rounded-3xl bg-black/5 border border-dashed border-black/10">
+                    <p className="text-[10px] font-black uppercase opacity-30">No hay disponibilidad</p>
+                </div>
+              )}
+            </div>
+
+            {/* Listado de Turnos */}
+            {diaSeleccionado && (
+              <div className="space-y-4 animate-in fade-in slide-in-from-top-4 duration-500">
+                <p className="text-[10px] font-black uppercase opacity-40 ml-2 mb-2 tracking-widest">Horarios disponibles</p>
+                {turnos
+                  .filter(t => (t.fecha.includes('T') ? t.fecha.split('T')[0] : t.fecha.split(' ')[0]) === diaSeleccionado)
+                  .map(t => {
+                    const isSelected = turnoElegido?.id === t.id;
+                    const esTicketAbierto = t.horaApertura && t.horaCierre && t.horaApertura !== t.horaCierre;
+                    const fechaObj = new Date(t.fecha);
+
+                    return (
+                      <button 
+                        key={t.id}
+                        onClick={() => setTurnoElegido(t)}
+                        className={`w-full p-5 rounded-[2rem] text-left transition-all duration-300 border-2 ${
+                            isSelected 
+                            ? 'border-[#e66a26] bg-white shadow-xl translate-x-2' 
+                            : 'border-transparent bg-[#f3f0e9] shadow-[inset_6px_6px_12px_#cfccc6,inset_-6px_-6px_12px_#ffffff] hover:bg-white/30'
+                        }`}
+                      >
+                        <div className="flex justify-between items-center">
+                            <div>
+                                <p className={`text-sm font-black uppercase tracking-tighter ${isSelected ? 'text-[#e66a26]' : 'text-[#4a3f31]'}`}>
+                                    {esTicketAbierto ? '🎫 Entrada Libre' : `🕒 ${format(fechaObj, 'HH:mm')} HS`}
+                                </p>
+                                <p className="text-[10px] opacity-40 font-bold uppercase mt-1">
+                                    {esTicketAbierto ? `${t.horaApertura.substring(0,5)} - ${t.horaCierre.substring(0,5)} hs` : 'Turno Único'}
+                                </p>
+                            </div>
+                            {isSelected && <span className="text-[#e66a26] text-xl">✓</span>}
+                        </div>
+                      </button>
+                    )
+                })}
+              </div>
+            )}
+
+            {/* Precio y Acción */}
+            <div className="mt-10 pt-8 border-t border-[#cfccc6]/30">
+                <div className="flex justify-between items-center mb-8">
+                    <div className="flex flex-col">
+                        <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Inversión</span>
+                        <span className="text-4xl font-black text-[#4a3f31] tracking-tighter">${experiencia?.precio}</span>
+                    </div>
+                    {turnoElegido && (
+                        <div className="text-right">
+                             <span className="text-[9px] font-black text-emerald-500 bg-emerald-50 px-3 py-1 rounded-full uppercase">Disponible</span>
+                        </div>
+                    )}
+                </div>
+                
+                <button 
+                  disabled={!turnoElegido}
+                  onClick={() => navigate(`/checkout/${turnoElegido.id}`)}
+                  className="w-full py-6 rounded-2xl bg-[#e66a26] text-white font-black uppercase text-[11px] tracking-[0.2em] shadow-[0_20px_40px_-10px_rgba(230,106,38,0.5)] hover:scale-[1.02] hover:brightness-110 active:scale-95 transition-all disabled:opacity-20 disabled:grayscale disabled:scale-100"
+                >
+                  Confirmar Reserva
+                </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <style>{`
+        .custom-scrollbar::-webkit-scrollbar { height: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #cfccc6; border-radius: 10px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+      `}</style>
+    </div>
+  );
+};
+
+export default ExperienciaDetallePublica;
+--- ARCHIVO: src/pages/NuevaExperiencia.jsx ---
+
+import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import api from '../api/axios';
+import ImageCropper from './ImageCropper';
+import Swal from 'sweetalert2'; // Importamos SweetAlert2
+import { MapContainer, TileLayer, Marker, useMapEvents, useMap } from 'react-leaflet';
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
+import { OpenStreetMapProvider, GeoSearchControl } from 'leaflet-geosearch';
+import 'leaflet-geosearch/dist/geosearch.css';
+
+// --- CONFIGURACIÓN DE ICONOS DE LEAFLET ---
+delete L.Icon.Default.prototype._getIconUrl;
+L.Icon.Default.mergeOptions({
+  iconRetinaUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon-2x.png',
+  iconUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon.png',
+  shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png',
+});
+
+// --- COMPONENTES AUXILIARES DEL MAPA ---
+const SearchField = ({ setFormData }) => {
+  const map = useMap();
+  useEffect(() => {
+    const provider = new OpenStreetMapProvider({
+      params: { 'accept-language': 'es', countrycodes: 'uy' },
+    });
+    const originalSearch = provider.search.bind(provider);
+    provider.search = async ({ query }) => {
+      const enhancedQuery = query.toLowerCase().includes('uruguay') ? query : `${query}, Uruguay`;
+      return originalSearch({ query: enhancedQuery });
+    };
+    const searchControl = new GeoSearchControl({
+      provider, style: 'bar', position: 'topright', autoClose: true, keepResult: true,
+    });
+    map.addControl(searchControl);
+    map.on('geosearch/showlocation', (result) => {
+      setFormData(prev => ({ ...prev, latitud: result.location.y, longitud: result.location.x }));
+    });
+    return () => map.removeControl(searchControl);
+  }, [map, setFormData]);
+  return null;
+};
+
+const ChangeView = ({ center }) => {
+  const map = useMap();
+  useEffect(() => {
+    if (center[0] && center[1]) {
+      setTimeout(() => map.invalidateSize(), 100);
+      map.flyTo(center, 15);
+    }
+  }, [center, map]);
+  return null;
+};
+
+const LocationPicker = ({ formData, setFormData, isMapLocked }) => {
+  useMapEvents({
+    click(e) {
+      if (!isMapLocked) {
+        setFormData(prev => ({ ...prev, latitud: e.latlng.lat, longitud: e.latlng.lng }));
+      }
+    },
+  });
+  return formData.latitud ? <Marker position={[formData.latitud, formData.longitud]} /> : null;
+};
+
+// --- COMPONENTE PRINCIPAL ---
+const NuevaExperiencia = () => {
+  const navigate = useNavigate();
+  const [loading, setLoading] = useState(false);
+  const [tempImage, setTempImage] = useState(null);
+  const [showCropper, setShowCropper] = useState(false);
+  const [isMapLocked, setIsMapLocked] = useState(false);
+
+  const [formData, setFormData] = useState({
+    titulo: '',
+    descripcion: '',
+    precio: '',
+    categoria: 'Aventura',
+    duracionMinutos: '',
+    ubicacionEspecifica: '',
+    latitud: -31.3833,
+    longitud: -57.9667,
+    imagenBase64: '',
+    activo: false // Por defecto inicia desactivada hasta tener fechas
+  });
+
+  const swalConfig = {
+    background: '#f3f0e9',
+    color: '#6d5e4a',
+    confirmButtonColor: '#6d5e4a',
+    borderRadius: '30px',
+  };
+
+  const handleChange = (e) => {
+    const { name, value, type, checked } = e.target;
+    setFormData(prev => ({ ...prev, [name]: type === 'checkbox' ? checked : value }));
+  };
+
+  const handleFileSelect = (e) => {
+    if (e.target.files && e.target.files.length > 0) {
+      const reader = new FileReader();
+      reader.onload = () => { setTempImage(reader.result); setShowCropper(true); };
+      reader.readAsDataURL(e.target.files[0]);
+    }
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    try {
+      const dataToSend = {
+        ...formData,
+        precio: parseFloat(formData.precio),
+        duracionMinutos: formData.duracionMinutos ? parseInt(formData.duracionMinutos) : null,
+        latitud: parseFloat(formData.latitud),
+        longitud: parseFloat(formData.longitud),
+      };
+      
+      const response = await api.post('/experiencias', dataToSend);
+      
+      Swal.fire({
+        ...swalConfig,
+        icon: 'success',
+        title: '¡Experiencia creada!',
+        text: 'Ahora vamos a configurar los horarios en el calendario.',
+        confirmButtonText: 'DEFINIR HORARIOS',
+      }).then(() => {
+        // Redirigimos a la ruta corregida: /experiencia/calendario/
+        navigate(`/experiencia/calendario/${response.data.id}`);
+      });
+
+    } catch (error) {
+      Swal.fire({
+        ...swalConfig,
+        icon: 'error',
+        title: 'Error',
+        text: 'No pudimos crear la experiencia. Revisa los datos e intenta de nuevo.',
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-[#f3f0e9] p-4 md:p-8 text-[#6d5e4a]">
+      {showCropper && (
+        <ImageCropper image={tempImage} onCropComplete={(base) => {
+          setFormData(prev => ({ ...prev, imagenBase64: base.replace(/^data:image\/\w+;base64,/, "") }));
+          setShowCropper(false);
+          Swal.fire({ ...swalConfig, toast: true, position: 'top-end', icon: 'success', title: 'Foto lista', showConfirmButton: false, timer: 1500 });
+        }} onCancel={() => setShowCropper(false)} aspect={16 / 9} />
+      )}
+
+      <div className="max-w-3xl mx-auto">
+        <button onClick={() => navigate('/dashboard')} className="mb-8 font-black text-[10px] uppercase opacity-40 hover:opacity-100 transition-all flex items-center gap-2">← Cancelar y volver</button>
+
+        <h2 className="text-4xl font-black mb-1 italic tracking-tighter text-[#4a3f31]">Nueva Experiencia</h2>
+        <p className="text-[10px] uppercase font-black opacity-40 mb-10 tracking-[0.2em]">Paso 1: Información general y ubicación</p>
+
+        <form onSubmit={handleSubmit} className="space-y-8">
+          {/* IMAGEN NEUMÓRFICA */}
+          <div className="relative w-full h-72 rounded-[45px] bg-[#f3f0e9] shadow-[12px_12px_24px_#cfccc6,-12px_-12px_24px_#ffffff] flex flex-col items-center justify-center overflow-hidden border-4 border-white group transition-all">
+            {formData.imagenBase64 ? (
+              <img src={`data:image/jpeg;base64,${formData.imagenBase64}`} className="w-full h-full object-cover" alt="Preview" />
+            ) : (
+              <div className="text-center flex flex-col items-center gap-2">
+                <span className="text-5xl opacity-20">🏔️</span>
+                <span className="text-[10px] font-black opacity-30 uppercase tracking-widest">Sube una foto de portada</span>
+              </div>
+            )}
+            <label className="absolute inset-0 cursor-pointer flex items-center justify-center bg-[#6d5e4a]/60 opacity-0 group-hover:opacity-100 transition-all">
+              <span className="bg-white text-[#6d5e4a] px-8 py-3 rounded-full font-black text-xs shadow-xl tracking-widest uppercase">CARGAR FOTO</span>
+              <input type="file" className="hidden" onChange={handleFileSelect} accept="image/*" />
+            </label>
+          </div>
+
+          <div className="flex flex-col gap-8">
+            <div className="flex flex-col gap-3">
+              <label className="text-[10px] font-black uppercase tracking-widest opacity-40 ml-4">Título de la actividad</label>
+              <input required name="titulo" value={formData.titulo} onChange={handleChange} placeholder="Ej: Tour Gastronómico por el Puerto" className="bg-[#f3f0e9] shadow-[inset_5px_5px_10px_#cfccc6,inset_-5px_-5px_10px_#ffffff] rounded-2xl p-5 outline-none font-bold text-sm focus:shadow-[inset_7px_7px_14px_#cfccc6]" />
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+              <div className="flex flex-col gap-3">
+                <label className="text-[10px] font-black uppercase tracking-widest opacity-40 ml-4">Precio sugerido ($)</label>
+                <input required type="number" name="precio" value={formData.precio} onChange={handleChange} className="bg-[#f3f0e9] shadow-[inset_5px_5px_10px_#cfccc6,inset_-5px_-5px_10px_#ffffff] rounded-2xl p-5 outline-none font-black text-sm text-emerald-700" />
+              </div>
+              <div className="flex flex-col gap-3">
+                <label className="text-[10px] font-black uppercase tracking-widest opacity-40 ml-4">Duración (minutos)</label>
+                <input type="number" name="duracionMinutos" value={formData.duracionMinutos} onChange={handleChange} placeholder="Ej: 120" className="bg-[#f3f0e9] shadow-[inset_5px_5px_10px_#cfccc6,inset_-5px_-5px_10px_#ffffff] rounded-2xl p-5 outline-none font-bold text-sm" />
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-3">
+              <label className="text-[10px] font-black uppercase tracking-widest opacity-40 ml-4">Referencias de llegada</label>
+              <input name="ubicacionEspecifica" value={formData.ubicacionEspecifica} onChange={handleChange} placeholder="Ej: Frente al obelisco, puerta de madera." className="bg-[#f3f0e9] shadow-[inset_5px_5px_10px_#cfccc6,inset_-5px_-5px_10px_#ffffff] rounded-2xl p-5 outline-none font-medium text-sm" />
+            </div>
+
+            {/* SECCIÓN DEL MAPA MEJORADA */}
+            <div className="flex flex-col gap-4">
+              <div className="flex items-center justify-between ml-4">
+                <label className="text-[10px] font-black uppercase tracking-widest opacity-40">Punto de encuentro 📍</label>
+                <button 
+                  type="button" onClick={() => setIsMapLocked(!isMapLocked)}
+                  className={`flex items-center gap-2 px-5 py-2 rounded-full text-[9px] font-black transition-all shadow-md ${isMapLocked ? 'bg-[#6d5e4a] text-white' : 'bg-emerald-500 text-white animate-pulse'}`}
+                >
+                  {isMapLocked ? '🔒 DESBLOQUEAR MARCADOR' : '🔓 BLOQUEAR MARCADOR'}
+                </button>
+              </div>
+
+              <div className={`relative h-80 w-full rounded-[45px] overflow-hidden shadow-xl border-4 transition-all duration-500 ${isMapLocked ? 'border-white' : 'border-emerald-400'}`}>
+                {isMapLocked && (
+                  <div className="absolute inset-0 z-[1000] cursor-not-allowed" 
+                       onClick={() => Swal.fire({ ...swalConfig, icon: 'info', text: 'Desbloquea el mapa arriba para mover el marcador.', timer: 2000, showConfirmButton: false })} />
+                )}
+                <MapContainer center={[formData.latitud, formData.longitud]} zoom={14} zoomControl={false} dragging={!isMapLocked} scrollWheelZoom={!isMapLocked} style={{ height: '100%', width: '100%' }}>
+                  <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+                  <ChangeView center={[formData.latitud, formData.longitud]} />
+                  {!isMapLocked && <SearchField setFormData={setFormData} />}
+                  <LocationPicker formData={formData} setFormData={setFormData} isMapLocked={isMapLocked} />
+                </MapContainer>
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-3">
+              <label className="text-[10px] font-black uppercase tracking-widest opacity-40 ml-4">Descripción detallada</label>
+              <textarea required name="descripcion" value={formData.descripcion} onChange={handleChange} rows="5" placeholder="¿De qué trata la experiencia?" className="bg-[#f3f0e9] shadow-[inset_5px_5px_10px_#cfccc6,inset_-5px_-5px_10px_#ffffff] rounded-[35px] p-8 outline-none resize-none font-medium text-sm leading-relaxed" />
+            </div>
+          </div>
+
+          <button 
+            type="submit" 
+            disabled={loading || !formData.imagenBase64} 
+            className="w-full py-6 mt-6 rounded-[30px] bg-[#6d5e4a] text-white font-black text-xs tracking-[0.2em] shadow-[10px_10px_20px_#cfccc6] hover:scale-[1.02] active:scale-95 transition-all disabled:opacity-30 uppercase"
+          >
+            {loading ? "PROCESANDO..." : "PASO SIGUIENTE: DEFINIR HORARIOS →"}
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+};
+
+export default NuevaExperiencia;
+--- ARCHIVO: src/pages/CheckEmail.jsx ---
+
+import React from 'react';
+import { useNavigate, useLocation } from 'react-router-dom';
+
+const CheckEmail = () => {
+  const navigate = useNavigate();
+  const location = useLocation();
+  // Intentamos obtener el email del estado para personalizar el mensaje
+  const email = location.state?.email || "tu correo electrónico";
+
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-[#f3f0e9] p-4 font-sans">
+      <div className="w-full max-w-md p-10 rounded-[50px] bg-[#f3f0e9] shadow-[20px_20px_60px_#cfccc6,-20px_-20px_60px_#ffffff] text-center">
+        
+        {/* Icono de Sobre Neomórfico */}
+        <div className="w-24 h-24 mx-auto mb-8 flex items-center justify-center rounded-full bg-[#f3f0e9] shadow-[inset_8px_8px_16px_#cfccc6,inset_-8px_-8px_16px_#ffffff]">
+          <svg 
+            className="w-10 h-10 text-[#e66a26] opacity-80" 
+            fill="none" 
+            stroke="currentColor" 
+            viewBox="0 0 24 24"
+          >
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+          </svg>
+        </div>
+
+        <h2 className="text-3xl font-bold text-[#6d5e4a] mb-4">
+          ¡Revisa tu bandeja!
+        </h2>
+        
+        <p className="text-[#9c8b76] leading-relaxed mb-8">
+          Hemos enviado un enlace de acceso a:<br />
+          <span className="font-semibold text-[#6d5e4a]">{email}</span>
+        </p>
+
+        <div className="space-y-4">
+          <p className="text-sm text-[#b8a994]">
+            ¿No recibiste nada? Revisa la carpeta de spam o espera unos minutos.
+          </p>
+          
+          <button 
+            onClick={() => navigate('/login')}
+            className="w-full py-4 rounded-2xl bg-[#f3f0e9] text-[#6d5e4a] font-semibold shadow-[6px_6px_12px_#cfccc6,-6px_-6px_12px_#ffffff] active:shadow-[inset_4px_4px_8px_#cfccc6,inset_-4px_-4px_8px_#ffffff] transition-all duration-200"
+          >
+            Volver al inicio
+          </button>
+        </div>
+
+        <div className="mt-10">
+          <img src="/logo_conexa.png" alt="Conexa" className="h-8 mx-auto opacity-50" />
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default CheckEmail;
+--- ARCHIVO: src/pages/EsperaAprobacion.jsx ---
+
+import React from 'react';
+
+const EsperaAprobacion = () => {
+  return (
+    <div className="min-h-screen bg-[#f3f0e9] flex items-center justify-center p-6 text-center font-sans">
+      <div className="max-w-md p-10 rounded-[50px] bg-[#f3f0e9] shadow-[20px_20px_60px_#cfccc6,-20px_-20px_60px_#ffffff]">
+        <div className="text-6xl mb-6">☕</div>
+        <h2 className="text-2xl font-black text-[#6d5e4a] uppercase tracking-tight">¡Todo listo!</h2>
+        <p className="text-[#9c8b76] mt-4 font-medium italic">
+          Hemos recibido los datos de tu establecimiento. Nuestro equipo está verificando la información para darte de alta en la red Conexa.
+        </p>
+        <div className="mt-8 p-4 rounded-2xl bg-[#e66a26]/5 border border-[#e66a26]/10">
+          <p className="text-[10px] text-[#e66a26] font-bold uppercase tracking-widest">
+            Tiempo estimado de respuesta: Menos de 24 horas.
+          </p>
+        </div>
+        <button 
+          onClick={() => window.location.href = '/home'}
+          className="mt-8 text-[11px] text-[#9c8b76] font-bold uppercase tracking-[0.2em] hover:text-[#e66a26] transition-colors"
+        >
+          Volver al inicio
+        </button>
+      </div>
+    </div>
+  );
+};
+
+export default EsperaAprobacion;
+--- ARCHIVO: src/pages/MagicLogin.jsx ---
+
+import { useEffect, useRef } from "react";
+import { useSearchParams, useNavigate } from "react-router-dom";
+import api from "../api/axios";
+import { useAuth } from "../auth/AuthContext";
+import Swal from 'sweetalert2'; // Importamos SweetAlert2
+
+function MagicLogin() {
+  const [params] = useSearchParams();
+  const { login } = useAuth();
+  const navigate = useNavigate();
+  const initialized = useRef(false);
+
+  // Configuración de estilo SweetAlert2 coherente con tu UI
+  const swalConfig = {
+    background: '#f3f0e9',
+    color: '#6d5e4a',
+    confirmButtonColor: '#e66a26', // Color naranja Conexa para acciones críticas
+    borderRadius: '30px',
+  };
+
+  useEffect(() => {
+    if (initialized.current) return;
+    initialized.current = true;
+
+    const token = params.get("token");
+    if (!token) {
+        console.error("No se encontró token en la URL");
+        return;
+    }
+
+  const verify = async () => {
+    try {
+      const res = await api.get(`/auth/login-email/verify?token=${token}`);
+      
+      const { token: jwt, rol, establecimientoId, establecimientoActivo } = res.data;
+
+      login(jwt); 
+      const userRole = rol; 
+
+      // Redirección con nombres de rutas EXACTOS
+      if (userRole === "ESTABLECIMIENTO") {
+        if (establecimientoId === null) {
+          navigate("/completar-perfil-socio", { replace: true });
+        } 
+        else if (!establecimientoActivo) {
+          navigate("/espera-aprobacion", { replace: true });
+        } 
+        else {
+          navigate("/dashboard", { replace: true });
+        }
+      } else {
+        navigate("/home", { replace: true });
+      }
+
+    } catch (err) {
+      console.error("Error de verificación:", err);
+      
+      // REEMPLAZO DEL ALERT POR SWAL
+      Swal.fire({
+        ...swalConfig,
+        icon: 'error',
+        title: 'Acceso denegado',
+        text: 'El enlace ha expirado o es inválido. Por favor, solicita uno nuevo desde la pantalla de login.',
+        confirmButtonText: 'SOLICITAR NUEVO LINK',
+      }).then(() => {
+        navigate("/login", { replace: true });
+      });
+    }
+  };
+
+    verify();
+  }, [params, login, navigate]);
+
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-[#f3f0e9] p-6 font-sans antialiased relative">
+      {/* Luz ambiental de fondo */}
+      <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_0%,_rgba(255,255,255,0.7)_0%,_transparent_50%)] pointer-events-none -z-10" />
+
+      <div className="w-full max-w-[400px] flex flex-col items-center space-y-10">
+        
+        {/* Logo con animación de latido mientras verifica */}
+        <div className="w-36 h-36 animate-pulse">
+          <img 
+            src="/conexa_logo_reducido.png" 
+            alt="Conexa Logo" 
+            className="w-full h-full object-contain drop-shadow-[0_10px_15px_rgba(230,106,38,0.2)]" 
+          />
+        </div>
+
+        <div className="text-center space-y-4">
+          <h1 className="text-2xl font-black italic text-[#6d5e4a] tracking-tighter">
+            VERIFICANDO IDENTIDAD
+          </h1>
+          <p className="text-[#9c8b76] text-[11px] uppercase tracking-[0.2em] font-bold">
+            Estamos preparando tu sesión...
+          </p>
+          
+          {/* Spinner Neomórfico estilizado */}
+          <div className="flex justify-center pt-8">
+            <div className="relative flex items-center justify-center">
+                {/* Círculo exterior decorativo */}
+                <div className="absolute size-14 rounded-full border border-white shadow-[4px_4px_8px_#cfccc6,-4px_-4px_8px_#ffffff]" />
+                {/* El spinner real */}
+                <div className="size-10 border-4 border-[#e66a26]/10 border-t-[#e66a26] rounded-full animate-spin shadow-sm" />
+            </div>
+          </div>
+        </div>
+
+        <footer className="pt-10">
+           <p className="text-[9px] text-[#9c8b76] uppercase tracking-[0.4em] font-black opacity-50">
+             Security by Conexa OS
+           </p>
+        </footer>
+      </div>
+    </div>
+  );
+}
+
+export default MagicLogin;
+--- ARCHIVO: src/pages/EditarExperiencia.jsx ---
+
+import React, { useState, useEffect } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import api from '../api/axios';
+import ImageCropper from './ImageCropper';
+import { MapContainer, TileLayer, Marker, useMapEvents, useMap } from 'react-leaflet';
+import L from 'leaflet';
+import Swal from 'sweetalert2';
+import 'leaflet/dist/leaflet.css';
+import { OpenStreetMapProvider, GeoSearchControl } from 'leaflet-geosearch';
+import 'leaflet-geosearch/dist/geosearch.css';
+
+// --- CONFIGURACIÓN DE ICONOS DE MAPA ---
+delete L.Icon.Default.prototype._getIconUrl;
+L.Icon.Default.mergeOptions({
+  iconRetinaUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon-2x.png',
+  iconUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon.png',
+  shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png',
+});
+
+// --- COMPONENTES AUXILIARES DEL MAPA ---
+const ChangeView = ({ center }) => {
+  const map = useMap();
+  useEffect(() => {
+    if (center[0] && center[1]) {
+      setTimeout(() => map.invalidateSize(), 100);
+      map.flyTo(center, 15);
+    }
+  }, [center, map]);
+  return null;
+};
+
+const SearchField = ({ setFormData }) => {
+  const map = useMap();
+  useEffect(() => {
+    const provider = new OpenStreetMapProvider({
+      params: { 'accept-language': 'es', countrycodes: 'uy' },
+    });
+    const originalSearch = provider.search.bind(provider);
+    provider.search = async ({ query }) => {
+      const enhancedQuery = query.toLowerCase().includes('uruguay') ? query : `${query}, Uruguay`;
+      return originalSearch({ query: enhancedQuery });
+    };
+    const searchControl = new GeoSearchControl({
+        provider, style: 'bar', position: 'topright', autoClose: true, keepResult: true,
+    });
+    map.addControl(searchControl);
+    map.on('geosearch/showlocation', (result) => {
+      setFormData(prev => ({ ...prev, latitud: result.location.y, longitud: result.location.x }));
+    });
+    return () => map.removeControl(searchControl);
+  }, [map, setFormData]);
+  return null;
+};
+
+const LocationPicker = ({ formData, setFormData, isMapLocked }) => {
+  useMapEvents({
+    click(e) {
+      if (!isMapLocked) {
+        setFormData(prev => ({ ...prev, latitud: e.latlng.lat, longitud: e.latlng.lng }));
+      }
+    },
+  });
+  return formData.latitud ? <Marker position={[formData.latitud, formData.longitud]} /> : null;
+};
+
+// --- COMPONENTE PRINCIPAL ---
+const EditarExperiencia = () => {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [tempImage, setTempImage] = useState(null);
+  const [showCropper, setShowCropper] = useState(false);
+  const [isMapLocked, setIsMapLocked] = useState(true);
+
+  const [formData, setFormData] = useState({
+    titulo: '',
+    descripcion: '',
+    precio: '',
+    categoria: 'Aventura',
+    duracionMinutos: '',
+    ubicacionEspecifica: '',
+    latitud: -31.3833,
+    longitud: -57.9667,
+    imagenBase64: '',
+    activo: false
+  });
+
+  const swalConfig = {
+    background: '#f3f0e9',
+    color: '#6d5e4a',
+    confirmButtonColor: '#6d5e4a',
+    borderRadius: '20px',
+  };
+
+  useEffect(() => {
+    const fetchDatos = async () => {
+      try {
+        // Solo traemos los datos de la experiencia. 
+        // No bloqueamos la entrada si no hay fechas.
+        const res = await api.get(`/experiencias/${id}`);
+        const data = res.data;
+
+        setFormData({
+          titulo: data.titulo || '',
+          descripcion: data.descripcion || '',
+          precio: data.precio || '',
+          categoria: data.categoria || 'Aventura',
+          duracionMinutos: data.duracionMinutos || '',
+          ubicacionEspecifica: data.ubicacionEspecifica || '',
+          latitud: data.latitud || -31.3833,
+          longitud: data.longitud || -57.9667,
+          imagenBase64: data.imagenBase64 || '',
+          activo: data.activo || false
+        });
+
+      } catch (error) {
+        console.error("Error cargando datos:", error);
+        if (error.response?.status === 404) navigate('/dashboard');
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchDatos();
+  }, [id, navigate]);
+
+  const handleToggleActivo = async () => {
+    try {
+      // El backend es quien valida si hay fechas antes de poner activo=true
+      const response = await api.patch(`/experiencias/${id}/status`);
+      const nuevoEstado = response.data; 
+      
+      setFormData(prev => ({ ...prev, activo: nuevoEstado }));
+
+      Swal.fire({
+        ...swalConfig,
+        toast: true,
+        position: 'top-end',
+        icon: 'success',
+        title: nuevoEstado ? 'Experiencia publicada' : 'Experiencia pausada',
+        showConfirmButton: false,
+        timer: 1500
+      });
+    } catch (error) {
+      // Si el backend lanza el IllegalStateException, llega aquí como un error 400
+      const errorMsg = error.response?.data || "No se puede activar sin horarios.";
+      Swal.fire({
+        ...swalConfig,
+        icon: 'warning',
+        title: '¡Atención!',
+        text: errorMsg,
+        confirmButtonText: 'IR AL CALENDARIO'
+      }).then((result) => {
+        if (result.isConfirmed) navigate(`/experiencia/calendario/${id}`);
+      });
+    }
+  };
+
+  const handleChange = (e) => {
+    const { name, value, type, checked } = e.target;
+    setFormData(prev => ({ ...prev, [name]: type === 'checkbox' ? checked : value }));
+  };
+
+  const handleSubmit = async (e) => {
+  e.preventDefault();
+  setSaving(true);
+  try {
+    const finalData = {
+      ...formData, 
+      precio: parseFloat(formData.precio),
+      duracionMinutos: formData.duracionMinutos ? parseInt(formData.duracionMinutos) : null,
+      latitud: parseFloat(formData.latitud),
+      longitud: parseFloat(formData.longitud)
+    };
+      
+      await api.put(`/experiencias/${id}`, finalData);
+      
+      Swal.fire({
+        ...swalConfig,
+        icon: 'success',
+        title: '¡Guardado!',
+        text: 'Los cambios se aplicaron correctamente.',
+        timer: 2000
+      }).then(() => navigate('/dashboard'));
+    } catch (error) {
+      Swal.fire({ ...swalConfig, icon: 'error', title: 'Error', text: 'No se pudieron guardar los cambios.' });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (loading) return <div className="min-h-screen bg-[#f3f0e9] flex items-center justify-center font-black uppercase opacity-40 text-[#6d5e4a]">Cargando experiencia...</div>;
+
+  return (
+    <div className="min-h-screen bg-[#f3f0e9] p-4 md:p-8 text-[#6d5e4a]">
+      {showCropper && (
+        <ImageCropper image={tempImage} onCropComplete={(base64) => {
+          setFormData(prev => ({ ...prev, imagenBase64: base64.replace(/^data:image\/\w+;base64,/, "") }));
+          setShowCropper(false);
+        }} onCancel={() => setShowCropper(false)} aspect={16 / 9} />
+      )}
+
+      <div className="max-w-3xl mx-auto">
+        <div className="flex justify-between items-center mb-8">
+          <button onClick={() => navigate('/dashboard')} className="font-black text-xs uppercase opacity-40 hover:opacity-100 transition-all flex items-center gap-2">← Volver al panel</button>
+          
+          <div className="flex items-center gap-4">
+            <button 
+                type="button" 
+                onClick={() => navigate(`/experiencia/calendario/${id}`)}
+                className="bg-[#6d5e4a] text-white px-4 py-2 rounded-xl text-[10px] font-black shadow-lg hover:scale-105 transition-all"
+            >
+                📅 GESTIONAR HORARIOS
+            </button>
+            <div className="flex flex-col items-end">
+                <label className="flex items-center cursor-pointer gap-2 bg-white/50 p-2 rounded-xl shadow-inner">
+                    <input type="checkbox" name="activo" checked={formData.activo} onChange={handleToggleActivo} className="sr-only" />
+                    <div className={`w-10 h-5 rounded-full transition-colors relative ${formData.activo ? 'bg-emerald-500' : 'bg-red-400'}`}>
+                        <div className={`absolute top-1 w-3 h-3 bg-white rounded-full transition-all ${formData.activo ? 'left-6' : 'left-1'}`}></div>
+                    </div>
+                    <span className="text-[9px] font-black uppercase mr-1">{formData.activo ? 'Visible' : 'Oculta'}</span>
+                </label>
+            </div>
+          </div>
+        </div>
+
+        <h2 className="text-3xl font-black mb-1 italic tracking-tighter">Editar Experiencia</h2>
+        <p className="text-[10px] uppercase font-black opacity-40 mb-8 tracking-widest">Información básica y punto de encuentro</p>
+
+        <form onSubmit={handleSubmit} className="space-y-6">
+          {/* FOTO */}
+          <div className="relative w-full h-64 rounded-[40px] bg-[#f3f0e9] shadow-[10px_10px_20px_#cfccc6,-10px_-10px_20px_#ffffff] flex flex-col items-center justify-center overflow-hidden border-4 border-white group">
+            {formData.imagenBase64 ? <img src={`data:image/jpeg;base64,${formData.imagenBase64}`} className="w-full h-full object-cover" alt="Preview" /> : <div className="text-center opacity-30 italic font-black">Sin foto seleccionada</div>}
+            <label className="absolute inset-0 cursor-pointer flex items-center justify-center bg-[#6d5e4a]/60 opacity-0 group-hover:opacity-100 transition-opacity">
+              <span className="bg-white text-[#6d5e4a] px-6 py-2 rounded-full font-black text-xs shadow-lg">CAMBIAR IMAGEN</span>
+              <input type="file" className="hidden" onChange={(e) => {
+                if (e.target.files && e.target.files[0]) {
+                  const reader = new FileReader();
+                  reader.onload = () => { setTempImage(reader.result); setShowCropper(true); };
+                  reader.readAsDataURL(e.target.files[0]);
+                }
+              }} accept="image/*" />
+            </label>
+          </div>
+
+          {/* INPUTS BASICOS */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="flex flex-col gap-2">
+              <label className="text-[10px] font-black uppercase opacity-40 ml-2">Título de la actividad</label>
+              <input required name="titulo" value={formData.titulo} onChange={handleChange} className="bg-[#f3f0e9] shadow-[inset_4px_4px_8px_#cfccc6,inset_-4px_-4px_8px_#ffffff] rounded-2xl p-4 outline-none font-bold text-sm" />
+            </div>
+            <div className="flex flex-col gap-2">
+              <label className="text-[10px] font-black uppercase opacity-40 ml-2">Precio ($)</label>
+              <input required type="number" name="precio" value={formData.precio} onChange={handleChange} className="bg-[#f3f0e9] shadow-[inset_4px_4px_8px_#cfccc6,inset_-4px_-4px_8px_#ffffff] rounded-2xl p-4 outline-none font-bold text-sm text-emerald-700" />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="flex flex-col gap-2">
+              <label className="text-[10px] font-black uppercase opacity-40 ml-2">Duración (minutos)</label>
+              <input type="number" name="duracionMinutos" value={formData.duracionMinutos} onChange={handleChange} className="bg-[#f3f0e9] shadow-[inset_4px_4px_8px_#cfccc6,inset_-4px_-4px_8px_#ffffff] rounded-2xl p-4 outline-none font-bold text-sm" />
+            </div>
+            <div className="flex flex-col gap-2">
+              <label className="text-[10px] font-black uppercase opacity-40 ml-2">Referencias de llegada</label>
+              <input name="ubicacionEspecifica" value={formData.ubicacionEspecifica} onChange={handleChange} placeholder="Ej: Puerta 3, al lado del muelle" className="bg-[#f3f0e9] shadow-[inset_4px_4px_8px_#cfccc6,inset_-4px_-4px_8px_#ffffff] rounded-2xl p-4 outline-none text-sm" />
+            </div>
+          </div>
+
+          {/* MAPA */}
+          <div className="flex flex-col gap-3">
+            <div className="flex items-center justify-between ml-2">
+                <label className="text-[10px] font-black uppercase opacity-40 tracking-widest">Ubicación en el Mapa 📍</label>
+                <button type="button" onClick={() => setIsMapLocked(!isMapLocked)} className={`px-4 py-1.5 rounded-full text-[9px] font-black transition-all shadow-md ${isMapLocked ? 'bg-[#6d5e4a] text-white' : 'bg-emerald-500 text-white animate-pulse'}`}>
+                  {isMapLocked ? '🔓 DESBLOQUEAR MARCADOR' : '🔒 BLOQUEAR MARCADOR'}
+                </button>
+            </div>
+            <div className={`relative h-64 w-full rounded-[40px] overflow-hidden shadow-lg border-4 transition-all duration-500 ${isMapLocked ? 'border-white' : 'border-emerald-400'}`}>
+                {isMapLocked && <div className="absolute inset-0 z-[1000] cursor-not-allowed" onClick={() => Swal.fire({...swalConfig, icon: 'info', text: 'Haz clic en el botón DESBLOQUEAR para mover el marcador.', timer: 2000, showConfirmButton: false})} />}
+                <MapContainer center={[formData.latitud, formData.longitud]} zoom={15} zoomControl={false} dragging={!isMapLocked} scrollWheelZoom={!isMapLocked} style={{ height: '100%', width: '100%' }}>
+                  <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+                  <ChangeView center={[formData.latitud, formData.longitud]} />
+                  {!isMapLocked && <SearchField setFormData={setFormData} />}
+                  <LocationPicker formData={formData} setFormData={setFormData} isMapLocked={isMapLocked} />
+                </MapContainer>
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-2">
+              <label className="text-[10px] font-black uppercase opacity-40 ml-2">Descripción detallada</label>
+              <textarea required name="descripcion" value={formData.descripcion} onChange={handleChange} rows="4" className="bg-[#f3f0e9] shadow-[inset_4px_4px_8px_#cfccc6,inset_-4px_-4px_8px_#ffffff] rounded-3xl p-6 outline-none resize-none font-medium text-sm" />
+          </div>
+
+          <button type="submit" disabled={saving} className="w-full py-5 rounded-[25px] bg-[#6d5e4a] text-white font-black uppercase text-xs shadow-lg hover:scale-[1.01] active:scale-95 transition-all">
+            {saving ? "PROCESANDO..." : "GUARDAR CAMBIOS BÁSICOS"}
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+};
+
+export default EditarExperiencia;
+--- ARCHIVO: src/pages/LoginEmail.jsx ---
+
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import api from "../api/axios";
+
+function LoginEmail() {
+  const [email, setEmail] = useState("");
+  const [message, setMessage] = useState({ type: "", text: "" });
+  const [isLoading, setIsLoading] = useState(false);
+  const navigate = useNavigate();
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setIsLoading(true);
+    setMessage({ type: "", text: "" });
+
+    try {
+      await api.post("/auth/login-email/request", { email });
+      navigate("/check-email", { state: { email } });
+    } catch (err) {
+      setMessage({ type: "error", text: "Error al conectar con el servidor." });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-[#f3f0e9] p-6 font-sans antialiased relative">
+      {/* 1. Cambiamos el z-index del gradiente para que no tape el formulario */}
+      <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_0%,_rgba(255,255,255,0.7)_0%,_transparent_50%)] pointer-events-none -z-10" />
+
+      <div className="w-full max-w-[400px] flex flex-col items-center space-y-12 relative z-10">
+        
+        <div className="flex justify-center items-center w-36 h-36">
+          <img 
+            src="/conexa_logo_reducido.png"
+            alt="Conexa Logo" 
+            className="w-full h-full object-contain drop-shadow-[0_10px_15px_rgba(230,106,38,0.2)]" 
+          />
+        </div>
+
+        <form onSubmit={handleSubmit} className="w-full space-y-8">
+          <div className="relative">
+            <input
+              type="email"
+              id="email-input" // Añadimos ID por accesibilidad
+              name="email"
+              required
+              placeholder="Introduce tu Email"
+              className="w-full px-6 py-5 bg-[#f3f0e9] border-2 border-[#e66a26]/20 rounded-[25px] 
+                         text-[#6d5e4a] placeholder-[#9c8b76]/60 text-lg text-center
+                         /* 2. Suavizamos la sombra interna para evitar conflictos de renderizado */
+                         shadow-[inset_2px_2px_4px_rgba(0,0,0,0.05),_inset_-2px_-2px_4px_rgba(255,255,255,0.8)]
+                         focus:outline-none focus:border-[#e66a26] focus:ring-4 focus:ring-[#e66a26]/10 
+                         transition-all cursor-text relative z-20" 
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          </div>
+
+          <button
+            type="submit"
+            disabled={isLoading}
+            className="w-full py-5 bg-[#e66a26] text-white rounded-[25px] font-bold text-xl tracking-widest
+                       shadow-[0_12px_24px_rgba(230,106,38,0.3),_inset_0_-4px_0_rgba(0,0,0,0.1)]
+                       hover:bg-[#d45d1f] hover:translate-y-[-1px] active:scale-[0.97] active:shadow-inner
+                       transition-all uppercase disabled:opacity-50 flex items-center justify-center gap-3 cursor-pointer"
+          >
+            {isLoading ? (
+              <div className="size-5 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+            ) : (
+              "Entrar"
+            )}
+          </button>
+        </form>
+
+          <div className="text-center mt-8">
+      <button 
+        onClick={() => navigate('/login-establecimiento')}
+        className="text-[#9c8b76] text-sm font-medium hover:text-[#e66a26] transition-all duration-300 group flex items-center justify-center gap-2 mx-auto"
+      >
+        <span>¿Eres un establecimiento?</span>
+        <span className="underline decoration-[#e66a26]/30 group-hover:decoration-[#e66a26] font-bold transition-all">
+          Entra aquí
+        </span>
+        {/* Flecha sutil que aparece al hacer hover */}
+        <svg 
+          xmlns="http://www.w3.org/2000/svg" 
+          className="h-4 w-4 opacity-0 -translate-x-2 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-300" 
+          fill="none" viewBox="0 0 24 24" stroke="currentColor"
+        >
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7l5 5m0 0l-5 5m5-5H6" />
+        </svg>
+      </button>
+    </div>
+
+        {message.text && (
+          <div className={`text-sm py-3 px-6 rounded-2xl border text-center font-semibold animate-in fade-in zoom-in-95 ${
+            message.type === "success" 
+              ? "bg-white/50 border-green-100 text-green-700 shadow-sm" 
+              : "bg-white/50 border-red-100 text-red-700 shadow-sm"
+          }`}>
+            {message.text}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export default LoginEmail;
+--- ARCHIVO: src/pages/LocationPicker.jsx ---
+
+import React from 'react';
+import { MapContainer, TileLayer, Marker, useMapEvents } from 'react-leaflet';
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
+
+// --- SOLUCIÓN AL BUG DE ICONOS EN REACT ---
+delete L.Icon.Default.prototype._getIconUrl;
+L.Icon.Default.mergeOptions({
+  iconRetinaUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon-2x.png',
+  iconUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon.png',
+  shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png',
+});
+
+// --- TU COMPONENTE ACTUALIZADO ---
+const LocationPicker = ({ formData, setFormData }) => {
+  useMapEvents({
+    click(e) {
+      // Actualizamos el formData del padre directamente
+      setFormData(prev => ({
+        ...prev,
+        latitud: e.latlng.lat,
+        longitud: e.latlng.lng
+      }));
+    },
+  });
+
+  // Si hay coordenadas, dibujamos el Marker automáticamente
+  return formData.latitud ? (
+    <Marker position={[formData.latitud, formData.longitud]} />
+  ) : null;
+};
+
+--- ARCHIVO: src/pages/InicioHome.jsx ---
+
+import React, { useEffect, useState } from 'react';
+import { useAuth } from '../auth/AuthContext';
+import api from '../api/axios'; 
+import { useNavigate } from 'react-router-dom';
+
+const InicioHome = () => {
+  const { user, logout } = useAuth();
+  const [experiencias, setExperiencias] = useState([]);
+  const [cargando, setCargando] = useState(true);
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    const fetchExperiencias = async () => {
+      try {
+        // Asegúrate de que esta URL sea pública en tu SecurityConfig de Spring
+        const response = await api.get('/experiencias/public');
+        setExperiencias(response.data);
+      } catch (error) {
+        console.error("Error al cargar experiencias:", error);
+      } finally {
+        setCargando(false);
+      }
+    };
+
+    fetchExperiencias();
+  }, []);
+
+  return (
+    <div className="min-h-screen bg-[#f3f0e9] text-gray-800 p-4 md:p-8">
+      
+      {/* --- HEADER NEOMÓRFICO --- */}
+      <header className="flex justify-between items-center p-5 rounded-[2rem] bg-[#f3f0e9] shadow-[8px_8px_16px_#cfccc6,-8px_-8px_16px_#ffffff] mb-12">
+        <h1 className="text-2xl font-black text-[#e66a26] tracking-tighter ml-2">CONEXA</h1>
+        
+        <div className="flex gap-4 items-center">
+          {user ? (
+            <>
+              <div className="text-right hidden sm:block mr-2">
+                <p className="text-[10px] font-bold text-[#e66a26] uppercase leading-none">Mi Cuenta</p>
+                <p className="text-sm font-bold text-gray-600">{user.email}</p>
+              </div>
+              
+              {user.rol === 'ESTABLECIMIENTO' && (
+                <button 
+                  onClick={() => navigate('/dashboard')}
+                  className="px-5 py-2.5 rounded-xl bg-[#f3f0e9] shadow-[4px_4px_8px_#cfccc6,-4px_-4px_8px_#ffffff] text-[#e66a26] font-bold hover:scale-105 active:shadow-inner transition-all"
+                >
+                  Dashboard
+                </button>
+              )}
+              
+              <button 
+                onClick={logout}
+                className="px-5 py-2.5 rounded-xl bg-[#f3f0e9] shadow-[4px_4px_8px_#cfccc6,-4px_-4px_8px_#ffffff] text-red-500 font-bold hover:bg-red-50 transition-colors"
+              >
+                Salir
+              </button>
+            </>
+          ) : (
+            <button 
+              onClick={() => navigate('/login')}
+              className="px-8 py-2.5 rounded-xl bg-[#e66a26] text-white font-bold shadow-[4px_4px_10px_#cfccc6] hover:bg-[#d55a15] active:scale-95 transition-all"
+            >
+              Ingresar
+            </button>
+          )}
+        </div>
+      </header>
+
+      {/* --- SECCIÓN PRINCIPAL --- */}
+      <main className="max-w-7xl mx-auto">
+        <div className="mb-10 ml-4">
+          <h2 className="text-3xl font-black text-gray-800">Explora Experiencias</h2>
+          <p className="text-gray-500 font-medium mt-1">Descubre lo mejor de tu ciudad con Conexa</p>
+        </div>
+        
+        {cargando ? (
+          <div className="flex flex-col items-center justify-center py-32">
+            <div className="w-12 h-12 border-4 border-[#e66a26] border-t-transparent rounded-full animate-spin"></div>
+            <p className="mt-4 text-gray-400 font-bold animate-pulse">Cargando aventuras...</p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-10">
+            {experiencias.map((exp) => (
+              <div 
+                key={exp.id} 
+                className="group p-4 rounded-[2.5rem] bg-[#f3f0e9] shadow-[15px_15px_30px_#cfccc6,-15px_-15px_30px_#ffffff] hover:translate-y-[-8px] transition-all duration-500 flex flex-col"
+              >
+                {/* --- SECCIÓN DE LA IMAGEN EN EL HOME --- */}
+        <div className="w-full h-52 rounded-[2rem] overflow-hidden mb-5 shadow-[inset_4px_4px_8px_#cfccc6,inset_-4px_-4px_8px_#ffffff] bg-[#e9e6df] relative">
+          <img 
+            /* USAMOS LA MISMA LÓGICA QUE EN EL DASHBOARD:
+              Agregamos el prefijo solo si no lo trae (por seguridad) 
+            */
+            src={exp.imagenBase64?.startsWith('data:') 
+              ? exp.imagenBase64 
+              : `data:image/jpeg;base64,${exp.imagenBase64}`} 
+            alt={exp.titulo}
+            className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
+            onError={(e) => { 
+              e.target.onerror = null; 
+              e.target.src = 'https://via.placeholder.com/400x300?text=Logo+Conexa'; 
+            }}
+          />
+          <div className="absolute top-4 left-4">
+            <span className="text-[10px] font-black text-white bg-[#e66a26]/90 backdrop-blur-sm px-3 py-1.5 rounded-full uppercase tracking-tighter">
+              {exp.establecimientoNombre || 'Premium'}
+            </span>
+          </div>
+</div>
+
+                {/* CONTENIDO */}
+                <div className="px-3 pb-2 flex flex-col flex-grow">
+                  <h3 className="text-xl font-extrabold text-gray-800 mb-2 leading-tight">
+                    {exp.titulo}
+                  </h3>
+                  
+                  <p className="text-sm text-gray-500 font-medium line-clamp-2 mb-6 italic">
+                    {exp.descripcion}
+                  </p>
+                  
+                  {/* FOOTER DE LA TARJETA */}
+                  <div className="mt-auto pt-4 border-t border-gray-200/50 flex justify-between items-center">
+                    <div>
+                      <p className="text-[10px] font-bold text-gray-400 uppercase">Precio final</p>
+                      <p className="text-2xl font-black text-gray-800">${exp.precio}</p>
+                    </div>
+                    
+                    <button 
+                      onClick={() => navigate(`/experiencia/${exp.id}`)}
+                      className="px-6 py-3 rounded-2xl bg-[#f3f0e9] shadow-[5px_5px_10px_#cfccc6,-5px_-5px_10px_#ffffff] text-[#e66a26] font-black active:shadow-inner hover:bg-orange-50 transition-all"
+                    >
+                      Reservar
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </main>
+
+      {/* --- FOOTER DECORATIVO --- */}
+      <footer className="mt-20 text-center pb-10">
+        <p className="text-gray-400 text-xs font-bold uppercase tracking-widest">© 2026 Conexa Platform • Experiencias Reales</p>
+      </footer>
+    </div>
+  );
+};
+
+export default InicioHome;
+--- ARCHIVO: src/pages/MisEntradas.jsx ---
+
+import React from 'react';
+
+const MisEntradas = () => {
+  // Simulación de datos (luego vendrán de tu API)
+  const entradasDummy = [
+    { 
+      id: 1, 
+      titulo: 'Aventura en el Parque', 
+      fecha: '25 Mayo 2026', 
+      precio: 1500, 
+      estado: 'Activo',
+      codigo: 'CNX-8829-XP' 
+    },
+    { 
+        id: 2, 
+        titulo: 'Cena Show Neumórfica', 
+        fecha: '30 Junio 2026', 
+        precio: 4500, 
+        estado: 'Pendiente',
+        codigo: 'CNX-1044-XP' 
+      }
+  ];
+
+  return (
+    <div className="max-w-5xl mx-auto p-4">
+      <div className="mb-10">
+        <h2 className="text-4xl font-black text-gray-800 italic tracking-tighter">Mis Tickets</h2>
+        <p className="text-gray-500 font-medium mt-1">Presenta estos códigos en el establecimiento.</p>
+      </div>
+      
+      <div className="grid gap-8">
+        {entradasDummy.map(ticket => (
+          <div 
+            key={ticket.id} 
+            className="group relative flex flex-col md:flex-row bg-[#f3f0e9] rounded-[2.5rem] shadow-[15px_15px_30px_#cfccc6,-15px_-15px_30px_#ffffff] overflow-hidden transition-all hover:scale-[1.01]"
+          >
+            {/* Parte Izquierda: Información de la Experiencia */}
+            <div className="p-10 flex-1">
+              <div className="flex items-center gap-3 mb-4">
+                <span className={`text-[10px] font-black px-4 py-1.5 rounded-full uppercase italic tracking-widest ${
+                  ticket.estado === 'Activo' 
+                  ? 'bg-green-100 text-green-600 shadow-[inset_2px_2px_4px_#cbd5e0]' 
+                  : 'bg-orange-100 text-orange-600 shadow-[inset_2px_2px_4px_#fed7aa]'
+                }`}>
+                  {ticket.estado}
+                </span>
+              </div>
+              
+              <h3 className="text-3xl font-black text-gray-800 leading-tight">
+                {ticket.titulo}
+              </h3>
+              
+              <div className="mt-6 flex gap-8">
+                <div>
+                  <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Fecha</p>
+                  <p className="text-sm font-bold text-gray-600">{ticket.fecha}</p>
+                </div>
+                <div>
+                  <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Inversión</p>
+                  <p className="text-sm font-bold text-gray-600">${ticket.precio}</p>
+                </div>
+              </div>
+            </div>
+            
+            {/* Divisor Estilo Ticket (Corte circular) */}
+            <div className="hidden md:flex flex-col justify-between py-6 relative">
+               <div className="w-8 h-8 bg-[#f3f0e9] rounded-full absolute -top-4 -left-4 shadow-[inset_0_-8px_10px_#cfccc6]"></div>
+               <div className="w-px h-full border-l-2 border-dashed border-gray-300 mx-auto"></div>
+               <div className="w-8 h-8 bg-[#f3f0e9] rounded-full absolute -bottom-4 -left-4 shadow-[inset_0_8px_10px_#cfccc6]"></div>
+            </div>
+
+            {/* Parte Derecha: QR y Código */}
+            <div className="p-10 bg-[#e9e6df]/30 flex flex-col items-center justify-center min-w-[250px] border-l border-white/20">
+              <div className="w-32 h-32 bg-[#f3f0e9] p-3 rounded-2xl shadow-[6px_6px_12px_#cfccc6,-6px_-6px_12px_#ffffff] mb-4">
+                 {/* Placeholder para el QR */}
+                 <div className="w-full h-full bg-gradient-to-br from-gray-200 to-gray-300 animate-pulse rounded-lg flex items-center justify-center text-xs text-gray-400 font-black uppercase tracking-tighter">
+                   QR Code
+                 </div>
+              </div>
+              <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1">Código de Acceso</p>
+              <p className="text-lg font-black text-[#e66a26] tracking-widest">{ticket.codigo}</p>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+export default MisEntradas; // <--- ¡AQUÍ ESTÁ! fundamental para que AppRouter lo reconozca
+--- ARCHIVO: src/pages/RegistroSocio.jsx ---
+
+import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import api from '../api/axios';
+
+const RegistroSocio = () => {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [nombre, setNombre] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [enviado, setEnviado] = useState(false);
+  const [error, setError] = useState('');
+  const navigate = useNavigate();
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    setError('');
+
+    try {
+      // Este endpoint llama a tu AuthService.requestMagicLink o similar
+      await api.post('/auth/registro-establecimiento', { 
+        email, 
+        password, 
+        nombre 
+      });
+      setEnviado(true);
+    } catch (err) {
+      setError(err.response?.data || 'Error al iniciar el registro. Intenta de nuevo.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (enviado) {
+    return (
+      <div className="min-h-screen bg-[#f3f0e9] flex items-center justify-center p-6">
+        <div className="w-full max-w-md p-10 rounded-[50px] bg-[#f3f0e9] shadow-[20px_20px_60px_#cfccc6,-20px_-20px_60px_#ffffff] text-center">
+          <div className="text-5xl mb-6">📩</div>
+          <h2 className="text-2xl font-black text-[#6d5e4a] uppercase tracking-tight">¡Casi listo!</h2>
+          <p className="text-[#9c8b76] mt-4 font-medium italic">
+            Hemos enviado un <b>Enlace Mágico</b> a <span className="text-[#e66a26]">{email}</span>.
+          </p>
+          <p className="text-[11px] text-[#9c8b76] mt-6 uppercase tracking-widest leading-relaxed">
+            Haz clic en el enlace del correo para validar tu cuenta y configurar tu establecimiento.
+          </p>
+          <button 
+            onClick={() => navigate('/login-socio')}
+            className="mt-8 text-[10px] text-[#e66a26] font-bold uppercase tracking-widest hover:underline"
+          >
+            Volver al Inicio
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-[#f3f0e9] flex items-center justify-center p-6 font-sans">
+      <div className="w-full max-w-md p-10 rounded-[50px] bg-[#f3f0e9] shadow-[20px_20px_60px_#cfccc6,-20px_-20px_60px_#ffffff] relative overflow-hidden">
+        
+        <div className="absolute top-0 left-0 w-full h-2 bg-[#e66a26]/20"></div>
+
+        <div className="text-center mb-10">
+          <div className="inline-block p-4 rounded-3xl bg-[#f3f0e9] shadow-[6px_6px_12px_#cfccc6,-6px_-6px_12px_#ffffff] mb-6">
+            <img src="/conexa_logo_reducido.png" alt="Conexa Logo" className="h-10 w-auto" />
+          </div>
+          <h2 className="text-2xl font-black text-[#6d5e4a] tracking-tight uppercase">Unirse a Conexa</h2>
+          <p className="text-[#9c8b76] text-sm mt-2 font-medium italic">Comienza a vender tus experiencias</p>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-6">
+          
+          {/* Nombre Responsable */}
+          <div className="flex flex-col space-y-2">
+            <label className="text-[10px] font-bold text-[#e66a26] ml-6 uppercase tracking-widest">Tu Nombre</label>
+            <input 
+              type="text"
+              value={nombre}
+              onChange={(e) => setNombre(e.target.value)}
+              placeholder="Ej: Juan Pérez"
+              className="w-full px-6 py-4 rounded-2xl bg-[#f3f0e9] shadow-[inset_4px_4px_8px_#cfccc6,inset_-4px_-4px_8px_#ffffff] outline-none text-gray-700 text-sm border-none focus:ring-1 focus:ring-[#e66a26]/20"
+              required
+            />
+          </div>
+
+          {/* Email */}
+          <div className="flex flex-col space-y-2">
+            <label className="text-[10px] font-bold text-[#e66a26] ml-6 uppercase tracking-widest">Correo Electrónico</label>
+            <input 
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="socio@conexa.com"
+              className="w-full px-6 py-4 rounded-2xl bg-[#f3f0e9] shadow-[inset_4px_4px_8px_#cfccc6,inset_-4px_-4px_8px_#ffffff] outline-none text-gray-700 text-sm border-none focus:ring-1 focus:ring-[#e66a26]/20"
+              required
+            />
+          </div>
+
+          {/* Password */}
+          <div className="flex flex-col space-y-2">
+            <label className="text-[10px] font-bold text-[#e66a26] ml-6 uppercase tracking-widest">Contraseña</label>
+            <input 
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="••••••••"
+              className="w-full px-6 py-4 rounded-2xl bg-[#f3f0e9] shadow-[inset_4px_4px_8px_#cfccc6,inset_-4px_-4px_8px_#ffffff] outline-none text-gray-700 text-sm border-none focus:ring-1 focus:ring-[#e66a26]/20"
+              required
+            />
+          </div>
+
+          {error && (
+            <div className="px-4 py-3 rounded-xl bg-red-50 text-red-500 text-[10px] font-bold text-center border border-red-100">
+              {error}
+            </div>
+          )}
+
+          <button 
+            type="submit"
+            disabled={loading}
+            className="w-full py-5 rounded-2xl bg-[#e66a26] text-white font-black text-sm shadow-[8px_8px_20px_#cfccc6] hover:bg-[#d55a15] active:scale-[0.98] transition-all disabled:opacity-50 uppercase tracking-widest"
+          >
+            {loading ? 'Procesando...' : 'Crear Cuenta y Continuar'}
+          </button>
+        </form>
+
+        <div className="mt-8 text-center">
+          <button 
+            onClick={() => navigate('/login-socio')}
+            className="text-[10px] text-[#9c8b76] font-bold uppercase tracking-widest hover:text-[#e66a26] transition-colors"
+          >
+            ¿Ya tienes cuenta? Ingresar
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default RegistroSocio;
+--- ARCHIVO: src/pages/RegistroSocioDetalles.jsx ---
+
+import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../auth/AuthContext'; // 🚩 Importante para sacar el email
+import api from '../api/axios';
+
+const RegistroSocioDetalles = () => {
+  const navigate = useNavigate();
+  const { user } = useAuth(); // 🚩 Obtenemos el usuario logueado
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  const [formData, setFormData] = useState({
+    email: user?.email || '', // 🚩 Pre-cargamos el email del socio
+    nombreLocal: '',
+    direccionFisica: '',
+    categoria: '', 
+    identificacionFiscal: '',
+    telefonoContacto: '' // 🚩 Cambiado para coincidir con el DTO
+  });
+
+  const handleChange = (e) => {
+    setFormData({ ...formData, [e.target.name]: e.target.value });
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    setError('');
+
+    try {
+      // 2. Antes de enviar, nos aseguramos por última vez que el email viaje
+      const dataToSend = {
+        ...formData,
+        email: formData.email || user?.email // Backup de seguridad
+      };
+
+      console.log("Enviando datos:", dataToSend); // Para que veas en consola qué viaja
+
+      await api.post('/api/v1/establecimientos', dataToSend);
+      
+      navigate('/espera-aprobacion'); 
+    } catch (err) {
+      console.error("Error completo:", err.response);
+      setError(err.response?.data?.message || 'Error al guardar los datos del negocio');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-[#f3f0e9] flex items-center justify-center p-6 font-sans antialiased">
+      <div className="w-full max-w-2xl p-10 rounded-[50px] bg-[#f3f0e9] shadow-[20px_20px_60px_#cfccc6,-20px_-20px_60px_#ffffff]">
+        
+        <div className="text-center mb-10">
+          <span className="text-[10px] font-black text-[#e66a26] uppercase tracking-[0.3em]">Paso 2 de 2</span>
+          <h2 className="text-3xl font-black text-[#6d5e4a] tracking-tight uppercase mt-2">Configura tu Establecimiento</h2>
+          <p className="text-[#9c8b76] text-sm mt-2 font-medium italic">Tu cuenta: {user?.email}</p>
+        </div>
+
+        <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          
+          {/* Nombre del Local */}
+          <div className="md:col-span-2 flex flex-col space-y-2">
+            <label className="text-[10px] font-bold text-[#e66a26] ml-6 uppercase tracking-widest">Nombre Comercial</label>
+            <input 
+              name="nombreLocal"
+              value={formData.nombreLocal}
+              onChange={handleChange}
+              placeholder="Ej: Termas del Daymán"
+              className="w-full px-6 py-4 rounded-2xl bg-[#f3f0e9] shadow-[inset_4px_4px_8px_#cfccc6,inset_-4px_-4px_8px_#ffffff] outline-none text-gray-700 text-sm border-none focus:ring-1 focus:ring-[#e66a26]/20"
+              required
+            />
+          </div>
+
+          {/* Categoría */}
+          <div className="flex flex-col space-y-2">
+            <label className="text-[10px] font-bold text-[#e66a26] ml-6 uppercase tracking-widest">Tipo de Servicio</label>
+            <select 
+              name="categoria"
+              value={formData.categoria}
+              onChange={handleChange}
+              className="w-full px-6 py-4 rounded-2xl bg-[#f3f0e9] shadow-[inset_4px_4px_8px_#cfccc6,inset_-4px_-4px_8px_#ffffff] outline-none text-gray-700 text-sm border-none appearance-none cursor-pointer"
+              required
+            >
+              <option value="">Seleccionar...</option>
+              <option value="TERMAS">Termas / Piscinas</option>
+              <option value="AVENTURA">Aventura / Tours</option>
+              <option value="GASTRONOMIA">Restaurante</option>
+              <option value="HOTEL">Alojamiento</option>
+            </select>
+          </div>
+
+          {/* RUT */}
+          <div className="flex flex-col space-y-2">
+            <label className="text-[10px] font-bold text-[#e66a26] ml-6 uppercase tracking-widest">RUT / Identificación</label>
+            <input 
+              name="identificacionFiscal"
+              value={formData.identificacionFiscal}
+              onChange={handleChange}
+              placeholder="Número de RUT"
+              className="w-full px-6 py-4 rounded-2xl bg-[#f3f0e9] shadow-[inset_4px_4px_8px_#cfccc6,inset_-4px_-4px_8px_#ffffff] outline-none text-gray-700 text-sm border-none"
+              required
+            />
+          </div>
+
+          {/* Teléfono de Contacto */}
+          <div className="md:col-span-2 flex flex-col space-y-2">
+            <label className="text-[10px] font-bold text-[#e66a26] ml-6 uppercase tracking-widest">Teléfono de Contacto (Para Turistas)</label>
+            <input 
+              name="telefonoContacto"
+              value={formData.telefonoContacto}
+              onChange={handleChange}
+              placeholder="+598 99 123 456"
+              className="w-full px-6 py-4 rounded-2xl bg-[#f3f0e9] shadow-[inset_4px_4px_8px_#cfccc6,inset_-4px_-4px_8px_#ffffff] outline-none text-gray-700 text-sm border-none"
+              required
+            />
+          </div>
+
+          {/* Dirección */}
+          <div className="md:col-span-2 flex flex-col space-y-2">
+            <label className="text-[10px] font-bold text-[#e66a26] ml-6 uppercase tracking-widest">Dirección Física</label>
+            <input 
+              name="direccionFisica"
+              value={formData.direccionFisica}
+              onChange={handleChange}
+              placeholder="Calle, Ciudad, Departamento"
+              className="w-full px-6 py-4 rounded-2xl bg-[#f3f0e9] shadow-[inset_4px_4px_8px_#cfccc6,inset_-4px_-4px_8px_#ffffff] outline-none text-gray-700 text-sm border-none"
+              required
+            />
+          </div>
+
+          {error && (
+            <div className="md:col-span-2 p-4 rounded-2xl bg-red-50 text-red-500 text-[10px] font-bold text-center border border-red-100">
+              {error}
+            </div>
+          )}
+
+          <button 
+            type="submit"
+            disabled={loading}
+            className="md:col-span-2 mt-4 py-5 rounded-2xl bg-[#e66a26] text-white font-black text-sm shadow-[8px_8px_20px_#cfccc6] hover:bg-[#d55a15] active:scale-[0.98] transition-all disabled:opacity-50 uppercase tracking-widest"
+          >
+            {loading ? 'Guardando...' : 'Finalizar y Enviar a Revisión'}
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+};
+
+export default RegistroSocioDetalles;
+--- ARCHIVO: src/pages/Perfil.jsx ---
+
+import React from 'react';
+import { useAuth } from '../auth/AuthContext';
+
+const Perfil = () => {
+  const { user, logout } = useAuth();
+
+  return (
+    <div className="max-w-4xl mx-auto p-4">
+      <div className="mb-10">
+        <h2 className="text-4xl font-black text-gray-800 italic tracking-tighter">Mi Perfil</h2>
+        <p className="text-gray-500 font-medium mt-1">Gestiona tu información personal y cuenta.</p>
+      </div>
+      
+      <div className="p-10 rounded-[3rem] bg-[#f3f0e9] shadow-[20px_20px_60px_#cfccc6,-20px_-20px_60px_#ffffff] flex flex-col md:flex-row gap-12 items-center">
+        
+        {/* --- Avatar con efecto Inset --- */}
+        <div className="w-48 h-48 rounded-full bg-[#f3f0e9] shadow-[inset_10px_10px_20px_#cfccc6,inset_-10px_-10px_20px_#ffffff] flex items-center justify-center text-7xl relative">
+          <span>👤</span>
+          <div className="absolute bottom-2 right-2 w-10 h-10 bg-[#e66a26] rounded-full border-4 border-[#f3f0e9] shadow-lg flex items-center justify-center text-white text-xs cursor-pointer hover:scale-110 transition-transform">
+            📷
+          </div>
+        </div>
+        
+        {/* --- Datos del Usuario --- */}
+        <div className="flex-1 space-y-6 w-full">
+          <div>
+            <label className="text-[10px] font-black uppercase tracking-[0.2em] text-gray-400 ml-4 mb-2 block">
+              Correo Electrónico
+            </label>
+            <div className="bg-[#f3f0e9] shadow-[inset_4px_4px_8px_#cfccc6,inset_-4px_-4px_8px_#ffffff] rounded-[1.5rem] p-5 font-bold text-gray-700 flex items-center gap-3">
+              <span className="text-orange-500">📧</span>
+              {user?.email || 'usuario@ejemplo.com'}
+            </div>
+          </div>
+
+          <div>
+            <label className="text-[10px] font-black uppercase tracking-[0.2em] text-gray-400 ml-4 mb-2 block">
+              Rol de Cuenta
+            </label>
+            <div className="bg-[#f3f0e9] shadow-[inset_4px_4px_8px_#cfccc6,inset_-4px_-4px_8px_#ffffff] rounded-[1.5rem] p-5 font-bold text-[#e66a26] flex items-center gap-3 uppercase text-xs">
+              <span className="text-orange-500">🛡️</span>
+              {user?.rol || 'USUARIO'}
+            </div>
+          </div>
+
+          {/* --- Botones de Acción --- */}
+          <div className="flex flex-col sm:flex-row gap-4 pt-4">
+            <button className="flex-1 px-8 py-4 rounded-2xl bg-[#f3f0e9] shadow-[6px_6px_12px_#cfccc6,-6px_-6px_12px_#ffffff] text-[#e66a26] font-black hover:bg-orange-50 active:shadow-inner transition-all uppercase text-xs tracking-widest">
+              Editar Datos
+            </button>
+            
+            <button 
+              onClick={logout}
+              className="flex-1 px-8 py-4 rounded-2xl bg-[#f3f0e9] shadow-[6px_6px_12px_#cfccc6,-6px_-6px_12px_#ffffff] text-red-500 font-black hover:bg-red-50 active:shadow-inner transition-all uppercase text-xs tracking-widest"
+            >
+              Cerrar Sesión
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* --- Footer de Seguridad --- */}
+      <div className="mt-12 p-6 rounded-2xl border-2 border-dashed border-gray-300 flex items-center gap-4 grayscale opacity-60">
+        <div className="text-3xl">🔒</div>
+        <p className="text-[10px] font-bold text-gray-500 uppercase leading-relaxed">
+          Tus datos están protegidos bajo protocolos de cifrado de extremo a extremo de Conexa. 
+          Nunca compartiremos tu información personal con terceros sin tu consentimiento expreso.
+        </p>
+      </div>
+    </div>
+  );
+};
+
+export default Perfil;
+--- ARCHIVO: src/components/Layout.jsx ---
+
+import React from 'react';
+import { useNavigate, useLocation } from 'react-router-dom';
+import { useAuth } from '../auth/AuthContext';
+
+const Layout = ({ children }) => {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { logout, user } = useAuth();
+
+  // Definimos qué ve cada uno
+  const getMenuItems = () => {
+    if (user?.rol === 'ESTABLECIMIENTO') {
+      return [
+        { name: 'Explorar', icon: '🌍', path: '/home' },
+        { name: 'Dashboard', icon: '📊', path: '/dashboard' },
+        { name: 'Configuración', icon: '⚙️', path: '/configuracion' },
+      ];
+    }
+    // Menú para USUARIO (Turista)
+    return [
+      { name: 'Explorar', icon: '🌍', path: '/home' },
+      { name: 'Mis Entradas', icon: '🎟️', path: '/mis-entradas' },
+      { name: 'Mi Perfil', icon: '👤', path: '/perfil' },
+    ];
+  };
+
+  const menuItems = getMenuItems();
+  const isActive = (path) => location.pathname === path;
+
+  return (
+    <div className="min-h-screen bg-[#f3f0e9] flex flex-col md:flex-row">
+      
+      {/* --- SIDEBAR (Desktop) --- */}
+      <aside className="hidden md:flex w-72 bg-[#f3f0e9] border-r border-[#cfccc6] flex-col p-8 sticky top-0 h-screen">
+        <div className="mb-12">
+          <h1 className="text-3xl font-black text-[#e66a26] tracking-tighter italic">CONEXA</h1>
+          <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mt-1">
+            {user?.rol === 'ESTABLECIMIENTO' ? 'Panel de Socio' : 'Siente la ciudad'}
+          </p>
+        </div>
+
+        <nav className="flex-1 space-y-6">
+          {menuItems.map((item) => (
+            <button
+              key={item.path}
+              onClick={() => navigate(item.path)}
+              className={`w-full flex items-center gap-4 px-6 py-4 rounded-[1.5rem] font-black text-xs uppercase tracking-[0.2em] transition-all ${
+                isActive(item.path)
+                ? 'bg-[#f3f0e9] shadow-[inset_4px_4px_8px_#cfccc6,inset_-4px_-4px_8px_#ffffff] text-[#e66a26]'
+                : 'text-gray-400 hover:text-[#e66a26]'
+              }`}
+            >
+              <span className="text-xl">{item.icon}</span>
+              {item.name}
+            </button>
+          ))}
+        </nav>
+
+        <button 
+          onClick={logout}
+          className="mt-auto flex items-center gap-2 text-[10px] font-black text-red-400 hover:text-red-600 uppercase tracking-widest transition-colors"
+        >
+          <span>✕</span> Cerrar Sesión
+        </button>
+      </aside>
+
+      {/* --- CONTENIDO PRINCIPAL --- */}
+      <main className="flex-1 p-4 md:p-12 pb-24 md:pb-12">
+        <div className="md:hidden flex justify-between items-center mb-8 px-2">
+           <h1 className="text-2xl font-black text-[#e66a26] italic">CONEXA</h1>
+           <div className="w-10 h-10 bg-white shadow-md rounded-2xl flex items-center justify-center text-sm" onClick={() => navigate('/perfil')}>
+             👤
+           </div>
+        </div>
+
+        <div className="max-w-6xl mx-auto">
+          {children}
+        </div>
+      </main>
+
+      {/* --- BOTTOM NAV (Mobile) --- */}
+      <nav className="md:hidden fixed bottom-6 left-6 right-6 h-20 bg-white/90 backdrop-blur-xl rounded-[2.5rem] shadow-[0_20px_50px_rgba(0,0,0,0.1)] border border-white/20 flex justify-around items-center px-4 z-50">
+        {menuItems.map((item) => (
+          <button
+            key={item.path}
+            onClick={() => navigate(item.path)}
+            className={`flex flex-col items-center gap-1 transition-all ${
+              isActive(item.path) ? 'text-[#e66a26] scale-110' : 'text-gray-300'
+            }`}
+          >
+            <span className="text-2xl">{item.icon}</span>
+            <span className="text-[7px] font-black uppercase tracking-widest">{item.name}</span>
+          </button>
+        ))}
+      </nav>
+
+    </div>
+  );
+};
+
+export default Layout;
+--- ARCHIVO: src/components/ProtectedRoute.jsx ---
+
+import { Navigate } from "react-router-dom";
+import { useAuth } from "../auth/AuthContext";
+
+const ProtectedRoute = ({ children, allowedRole }) => {
+  const { user, loading } = useAuth();
+
+  // Si está cargando la sesión, no mostramos nada o un spinner
+  if (loading) return <div>Cargando...</div>;
+
+  // Si no hay usuario, al login
+  if (!user) return <Navigate to="/login" />;
+
+  // Si hay rol requerido y no coincide, al home
+  if (allowedRole && user.rol !== allowedRole) {
+    return <Navigate to="/home" />;
+  }
+
+  return children;
+};
+
+export default ProtectedRoute;

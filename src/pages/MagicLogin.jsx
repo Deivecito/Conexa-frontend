@@ -2,15 +2,23 @@ import { useEffect, useRef } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import api from "../api/axios";
 import { useAuth } from "../auth/AuthContext";
+import Swal from 'sweetalert2'; // Importamos SweetAlert2
 
 function MagicLogin() {
   const [params] = useSearchParams();
   const { login } = useAuth();
   const navigate = useNavigate();
-  const initialized = useRef(false); // Para evitar doble ejecución en React Strict Mode
+  const initialized = useRef(false);
+
+  // Configuración de estilo SweetAlert2 coherente con tu UI
+  const swalConfig = {
+    background: '#f3f0e9',
+    color: '#6d5e4a',
+    confirmButtonColor: '#e66a26', // Color naranja Conexa para acciones críticas
+    borderRadius: '30px',
+  };
 
   useEffect(() => {
-    // Evitamos que se ejecute dos veces en desarrollo
     if (initialized.current) return;
     initialized.current = true;
 
@@ -24,43 +32,41 @@ function MagicLogin() {
     try {
       const res = await api.get(`/auth/login-email/verify?token=${token}`);
       
-      // 1. Extraer TODO lo que envía el back
       const { token: jwt, rol, establecimientoId, establecimientoActivo } = res.data;
 
-      // 2. Ejecutar login y OBTENER el rol (asegúrate que tu AuthContext devuelva el rol)
-      // Si tu login(jwt) no devuelve el rol, usa el 'rol' que vino del res.data
       login(jwt); 
-      
       const userRole = rol; 
 
-      // 3. Redirección con nombres de rutas EXACTOS de tu AppRouter
+      // Redirección con nombres de rutas EXACTOS
       if (userRole === "ESTABLECIMIENTO") {
-        
         if (establecimientoId === null) {
-          // Coincide con: path="/completar-perfil-socio"
           navigate("/completar-perfil-socio", { replace: true });
         } 
         else if (!establecimientoActivo) {
-          // Coincide con: path="/espera-aprobacion"
           navigate("/espera-aprobacion", { replace: true });
         } 
         else {
-          // Coincide con: path="/dashboard"
           navigate("/dashboard", { replace: true });
         }
-
       } else {
         navigate("/home", { replace: true });
       }
+
     } catch (err) {
-          console.error("Error de verificación:", err);
-          alert("El enlace ha expirado o es inválido. Por favor, solicita uno nuevo.");
-          setTimeout(() => {
-            navigate("/login");
-          }, 3000);
-          
-        }
-      };
+      console.error("Error de verificación:", err);
+      
+      // REEMPLAZO DEL ALERT POR SWAL
+      Swal.fire({
+        ...swalConfig,
+        icon: 'error',
+        title: 'Acceso denegado',
+        text: 'El enlace ha expirado o es inválido. Por favor, solicita uno nuevo desde la pantalla de login.',
+        confirmButtonText: 'SOLICITAR NUEVO LINK',
+      }).then(() => {
+        navigate("/login", { replace: true });
+      });
+    }
+  };
 
     verify();
   }, [params, login, navigate]);
@@ -82,22 +88,27 @@ function MagicLogin() {
         </div>
 
         <div className="text-center space-y-4">
-          <h1 className="text-2xl font-bold text-[#6d5e4a] tracking-tight">
-            Verificando identidad
+          <h1 className="text-2xl font-black italic text-[#6d5e4a] tracking-tighter">
+            VERIFICANDO IDENTIDAD
           </h1>
-          <p className="text-[#9c8b76] text-sm italic">
-            Estamos preparando tu sesión en Conexa...
+          <p className="text-[#9c8b76] text-[11px] uppercase tracking-[0.2em] font-bold">
+            Estamos preparando tu sesión...
           </p>
           
-          {/* Spinner Neomórfico */}
-          <div className="flex justify-center pt-6">
-            <div className="size-10 border-4 border-[#e66a26]/10 border-t-[#e66a26] rounded-full animate-spin shadow-sm" />
+          {/* Spinner Neomórfico estilizado */}
+          <div className="flex justify-center pt-8">
+            <div className="relative flex items-center justify-center">
+                {/* Círculo exterior decorativo */}
+                <div className="absolute size-14 rounded-full border border-white shadow-[4px_4px_8px_#cfccc6,-4px_-4px_8px_#ffffff]" />
+                {/* El spinner real */}
+                <div className="size-10 border-4 border-[#e66a26]/10 border-t-[#e66a26] rounded-full animate-spin shadow-sm" />
+            </div>
           </div>
         </div>
 
         <footer className="pt-10">
-           <p className="text-[10px] text-[#9c8b76] uppercase tracking-[0.3em] font-bold">
-             Seguridad sin contraseñas
+           <p className="text-[9px] text-[#9c8b76] uppercase tracking-[0.4em] font-black opacity-50">
+             Security by Conexa OS
            </p>
         </footer>
       </div>
