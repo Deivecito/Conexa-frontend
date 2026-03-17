@@ -12,7 +12,7 @@ const ConfiguracionEstablecimiento = () => {
   const [formData, setFormData] = useState({
     nombre: '',
     direccion: '',
-    telefono: '',
+    telefonoContacto: '',
     categoria: '',
     logoBase64: ''
   });
@@ -21,14 +21,14 @@ const ConfiguracionEstablecimiento = () => {
     const loadDatos = async () => {
       try {
         const response = await api.get('/dashboard/me');
-        const { establecimiento, telefono } = response.data;
+        const { establecimiento, telefonoContacto } = response.data;
 
         if (establecimiento) {
           setEstablecimientoId(establecimiento.id); 
           setFormData({
             nombre: establecimiento.nombre || '',
             direccion: establecimiento.direccion || '',
-            telefono: telefono || establecimiento.telefono || '', 
+            telefonoContacto: telefonoContacto || establecimiento.telefonoContacto || '', 
             categoria: establecimiento.categoria || '',
             logoBase64: establecimiento.logoBase64 || ''
           });
@@ -75,7 +75,7 @@ const ConfiguracionEstablecimiento = () => {
         nombre: formData.nombre,
         direccion: formData.direccion,
         categoria: formData.categoria,
-        telefono: formData.telefono, 
+        telefonoContacto: formData.telefonoContacto, 
         logoBase64: formData.logoBase64
       };
 
@@ -89,7 +89,6 @@ const ConfiguracionEstablecimiento = () => {
     }
   };
 
-  // 🚩 TODO EL JSX DEBE ESTAR DENTRO DE ESTE RETURN
   return (
     <div className="min-h-screen bg-[#f3f0e9] p-4 md:p-8 text-[#6d5e4a]">
       
@@ -116,10 +115,10 @@ const ConfiguracionEstablecimiento = () => {
           <form onSubmit={handleSubmit} className="space-y-8">
             
             <div className="flex flex-col items-center gap-4">
-              <div className="w-32 h-32 rounded-[40px] bg-[#f3f0e9] shadow-[8px_8px_16px_#cfccc6,-8px_-8px_16px_#ffffff] flex items-center justify-center overflow-hidden border-4 border-white">
+              <div className="w-32 h-32 rounded-[40px] shadow-[8px_8px_16px_#cfccc6,-8px_-8px_16px_#ffffff] flex items-center justify-center overflow-hidden border-4">
                 {formData.logoBase64 ? (
                   <img 
-                    src={`data:image/jpeg;base64,${formData.logoBase64}`} 
+                    src={`data:image/png;base64,${formData.logoBase64}`} 
                     className="w-full h-full object-contain p-2" 
                     alt="Logo" 
                   />
@@ -151,7 +150,7 @@ const ConfiguracionEstablecimiento = () => {
               <div className="flex flex-col gap-2">
                 <label className="text-xs font-bold uppercase tracking-widest opacity-60 ml-2">Teléfono</label>
                 <input 
-                  name="telefono" value={formData.telefono} onChange={handleChange}
+                  name="telefonoContacto" value={formData.telefonoContacto} onChange={handleChange}
                   className="bg-[#f3f0e9] shadow-[inset_4px_4px_8px_#cfccc6,inset_-4px_-4px_8px_#ffffff] rounded-2xl p-4 outline-none"
                 />
               </div>
