@@ -30,7 +30,7 @@ function MagicLogin() {
 
   const verify = async () => {
     try {
-      const res = await api.get(`/auth/login-email/verify?token=${token}`);
+      const res = await api.post('/auth/login-email/verify', { token });
       
       const { token: jwt, rol, establecimientoId, establecimientoActivo } = res.data;
 
