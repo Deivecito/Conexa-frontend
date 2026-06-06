@@ -47,10 +47,15 @@ const EscanerQR = () => {
     }
   };
 
-  const reiniciar = () => {
+  const reiniciar = async () => {
     setEstado('idle');
     setResultado(null);
     setMensajeError('');
+
+    if (scannerRef.current) {
+      try { await scannerRef.current.clear(); } catch (_) {}
+      scannerRef.current = null;
+    }
 
     const scanner = new Html5Qrcode(SCANNER_ID);
     scannerRef.current = scanner;
