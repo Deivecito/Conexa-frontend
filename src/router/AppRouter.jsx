@@ -21,6 +21,10 @@ import Layout from "../components/Layout";
 import MisEntradas from "../pages/MisEntradas";
 import Perfil from "../pages/Perfil";
 import ExperienciaDetallePublica from "../pages/ExperienciaDetallePublica";
+import PagoConfirmado from '../pages/pago/PagoConfirmado';
+import PagoFallido from '../pages/pago/PagoFallido';
+import PagoPendiente from '../pages/pago/PagoPendiente';
+import EscanerQR from '../pages/EscanerQR';
 
 const ProtectedRoute = ({ children, allowedRole }) => {
   const { user, loading } = useAuth();
@@ -43,6 +47,9 @@ function AppRouter() {
     <Routes>
       {/* --- 1. ACCESOS PÚBLICOS --- */}
       <Route path="/" element={<Navigate to="/home" />} />
+      <Route path="/pago-confirmado" element={<PagoConfirmado />} />
+      <Route path="/pago-fallido" element={<PagoFallido />} />
+      <Route path="/pago-pendiente" element={<PagoPendiente />} />
       
       {/* El Home ahora lleva Layout */}
       <Route path="/home" element={<Layout><InicioHome /></Layout>} /> 
@@ -153,13 +160,22 @@ function AppRouter() {
         } 
       />
 
-      <Route 
-        path="/espera-aprobacion" 
+      <Route
+        path="/espera-aprobacion"
         element={
           <ProtectedRoute allowedRole="ESTABLECIMIENTO">
             <EsperaAprobacion />
           </ProtectedRoute>
-        } 
+        }
+      />
+
+      <Route
+        path="/escanear"
+        element={
+          <ProtectedRoute allowedRole="ESTABLECIMIENTO">
+            <Layout><EscanerQR /></Layout>
+          </ProtectedRoute>
+        }
       />
 
       <Route path="*" element={<Navigate to="/home" replace />} />

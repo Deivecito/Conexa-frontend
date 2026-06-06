@@ -14,6 +14,35 @@ const ExperienciaDetallePublica = () => {
   const [cargando, setCargando] = useState(true);
   const [diaSeleccionado, setDiaSeleccionado] = useState(null);
   const [turnoElegido, setTurnoElegido] = useState(null);
+  const [procesando, setProcesando] = useState(false);
+
+  const handleReserva = async () => {
+  if (!turnoElegido) return;
+
+  setProcesando(true);
+  try {
+    // 1. Preparamos el DTO que espera tu Java (NuevaCompraDTO)
+    const datosReserva = {
+      idFecha: turnoElegido.id,
+      cantidad: 1
+    };
+
+    // 2. Llamamos a tu endpoint del controlador PagoController
+    const response = await api.post('/api/v1/pagos/crear-preferencia', datosReserva);
+
+    // 3. Redirigimos a la URL de Mercado Pago que devolvió el Backend
+    if (response.data && response.data.url) {
+      window.location.href = response.data.url;
+    } else {
+      throw new Error("No se recibió la URL de pago");
+    }
+  } catch (error) {
+    console.error("❌ Error al iniciar el pago:", error);
+    alert("Hubo un problema al conectar con Mercado Pago. Intenta de nuevo.");
+  } finally {
+    setProcesando(false);
+  }
+};
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -147,41 +176,58 @@ const ExperienciaDetallePublica = () => {
               )}
             </div>
 
+
             {/* Listado de Turnos */}
             {diaSeleccionado && (
               <div className="space-y-4 animate-in fade-in slide-in-from-top-4 duration-500">
                 <p className="text-[10px] font-black uppercase opacity-40 ml-2 mb-2 tracking-widest">Horarios disponibles</p>
                 {turnos
-                  .filter(t => (t.fecha.includes('T') ? t.fecha.split('T')[0] : t.fecha.split(' ')[0]) === diaSeleccionado)
-                  .map(t => {
-                    const isSelected = turnoElegido?.id === t.id;
-                    const esTicketAbierto = t.horaApertura && t.horaCierre && t.horaApertura !== t.horaCierre;
-                    const fechaObj = new Date(t.fecha);
+                .filter(t => (t.fecha.includes('T') ? t.fecha.split('T')[0] : t.fecha.split(' ')[0]) === diaSeleccionado)
+                .map(t => {
+                  const isSelected = turnoElegido?.id === t.id;
+                  const fechaObj = new Date(t.fecha);
 
-                    return (
-                      <button 
-                        key={t.id}
-                        onClick={() => setTurnoElegido(t)}
-                        className={`w-full p-5 rounded-[2rem] text-left transition-all duration-300 border-2 ${
-                            isSelected 
-                            ? 'border-[#e66a26] bg-white shadow-xl translate-x-2' 
-                            : 'border-transparent bg-[#f3f0e9] shadow-[inset_6px_6px_12px_#cfccc6,inset_-6px_-6px_12px_#ffffff] hover:bg-white/30'
-                        }`}
-                      >
-                        <div className="flex justify-between items-center">
-                            <div>
-                                <p className={`text-sm font-black uppercase tracking-tighter ${isSelected ? 'text-[#e66a26]' : 'text-[#4a3f31]'}`}>
-                                    {esTicketAbierto ? '🎫 Entrada Libre' : `🕒 ${format(fechaObj, 'HH:mm')} HS`}
-                                </p>
-                                <p className="text-[10px] opacity-40 font-bold uppercase mt-1">
-                                    {esTicketAbierto ? `${t.horaApertura.substring(0,5)} - ${t.horaCierre.substring(0,5)} hs` : 'Turno Único'}
-                                </p>
-                            </div>
-                            {isSelected && <span className="text-[#e66a26] text-xl">✓</span>}
-                        </div>
-                      </button>
-                    )
-                })}
+                  // 1. Calculamos primero el total de ocupados (Ventas + Reservas temporales)
+                  const ocupados = (t.vendidos || 0) + (t.reservados || 0);
+
+                  // 2. Ahora sí, la lógica de cupo usa los 'ocupados'
+                  // Es TRUE si: es infinito O si la capacidad menos los ocupados es mayor a cero
+                  const tieneCupo = t.capacidad === 999999 || (t.capacidad - ocupados > 0);
+
+                  return (
+                    <button 
+                      key={t.id}
+                      // Solo permite el click si tieneCupo es true
+                      onClick={() => tieneCupo && setTurnoElegido(t)}
+                      disabled={!tieneCupo}
+                      className={`w-full p-5 rounded-[2rem] text-left transition-all duration-300 border-2 ${
+                          !tieneCupo 
+                          ? 'opacity-40 grayscale cursor-not-allowed border-dashed border-gray-200 bg-gray-50' 
+                          : isSelected 
+                              ? 'border-[#e66a26] bg-white shadow-xl translate-x-2' 
+                              : 'border-transparent bg-[#f3f0e9] shadow-[inset_6px_6px_12px_#cfccc6,inset_-6px_-6px_12px_#ffffff] hover:bg-white/30'
+                      }`}
+                    >
+                      <div className="flex justify-between items-center">
+                          <div>
+                              <p className={`text-sm font-black uppercase tracking-tighter ${!tieneCupo ? 'text-gray-400' : isSelected ? 'text-[#e66a26]' : 'text-[#4a3f31]'}`}>
+                                  {t.horaApertura && t.horaCierre && t.horaApertura !== t.horaCierre ? '🎫 Entrada Libre' : `🕒 ${format(fechaObj, 'HH:mm')} HS`}
+                              </p>
+                              <p className="text-[10px] opacity-40 font-bold uppercase mt-1">
+                                  {!tieneCupo 
+                                      ? '🚫 Sin cupos disponibles' 
+                                      : (t.capacidad === 999999 
+                                          ? 'Disponibilidad inmediata' 
+                                          : `Disponibles: ${t.capacidad - ocupados} lugares`
+                                        )
+                                  }
+                              </p>
+                          </div>
+                          {!tieneCupo && <span className="text-[9px] font-black text-gray-400 border border-gray-300 px-2 py-1 rounded-md">AGOTADO</span>}
+                      </div>
+                    </button>
+                  );
+              })}
               </div>
             )}
 
@@ -199,13 +245,20 @@ const ExperienciaDetallePublica = () => {
                     )}
                 </div>
                 
-                <button 
-                  disabled={!turnoElegido}
-                  onClick={() => navigate(`/checkout/${turnoElegido.id}`)}
-                  className="w-full py-6 rounded-2xl bg-[#e66a26] text-white font-black uppercase text-[11px] tracking-[0.2em] shadow-[0_20px_40px_-10px_rgba(230,106,38,0.5)] hover:scale-[1.02] hover:brightness-110 active:scale-95 transition-all disabled:opacity-20 disabled:grayscale disabled:scale-100"
-                >
-                  Confirmar Reserva
-                </button>
+                          <button 
+            disabled={!turnoElegido || procesando}
+            onClick={handleReserva}
+            className="w-full py-6 rounded-2xl bg-[#e66a26] text-white font-black uppercase text-[11px] tracking-[0.2em] shadow-[0_20px_40px_-10px_rgba(230,106,38,0.5)] hover:scale-[1.02] hover:brightness-110 active:scale-95 transition-all disabled:opacity-20 disabled:grayscale disabled:scale-100 flex justify-center items-center gap-2"
+          >
+            {procesando ? (
+              <>
+                <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                Procesando...
+              </>
+            ) : (
+              'Confirmar Reserva'
+            )}
+          </button>
             </div>
           </div>
         </div>
